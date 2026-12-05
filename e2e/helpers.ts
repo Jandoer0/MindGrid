@@ -5,6 +5,7 @@ import type { ShikakuDefinition, ShikakuRect } from '../src/puzzles/shikaku/engi
 
 export interface StoredSessionPayload {
   readonly id: string;
+  readonly difficulty: string;
   readonly definition: unknown;
   readonly status: string;
   readonly history: readonly unknown[];
@@ -12,8 +13,8 @@ export interface StoredSessionPayload {
   readonly updatedAt: number;
 }
 
-export async function readCurrentSession(page: Page): Promise<StoredSessionPayload> {
-  const row = await page.evaluate(async () => {
+export async function readSessions(page: Page): Promise<StoredSessionPayload[]> {
+  const rows = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('mindgrid');
       request.onsuccess = () => resolve(request.result);
@@ -30,10 +31,16 @@ export async function readCurrentSession(page: Page): Promise<StoredSessionPaylo
       const playing = Number(b.status === 'playing') - Number(a.status === 'playing');
       return playing !== 0 ? playing : b.updatedAt - a.updatedAt;
     });
-    return rows[0] ?? null;
+    return rows;
   });
+  return rows as StoredSessionPayload[];
+}
+
+export async function readCurrentSession(page: Page): Promise<StoredSessionPayload> {
+  const rows = await readSessions(page);
+  const row = rows[0];
   if (!row) throw new Error('В IndexedDB нет сохранённой сессии');
-  return row as StoredSessionPayload;
+  return row;
 }
 
 export interface StartedGame {

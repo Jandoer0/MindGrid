@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SESSION_STORAGE_VERSION,
+  deletePlayingSessions,
   findUnfinishedSession,
   getSession,
   listSessions,
@@ -10,6 +11,7 @@ import {
   statId,
   type StoredSession,
 } from './sessions';
+import { openDatabase } from './db';
 import { DEFAULT_SETTINGS, loadSettings, normalizeSettings, saveSettings } from './settings';
 
 function makeSession(overrides: Partial<StoredSession> = {}): StoredSession {
@@ -47,6 +49,26 @@ describe('хранение сессий', () => {
     await saveSession(unknown);
     expect((await listSessions()).some((item) => item.id === unknown.id)).toBe(true);
     expect(await findUnfinishedSession('future-puzzle')).toMatchObject({ id: unknown.id });
+  });
+
+  it('восстанавливает запись после закрытия соединения', async () => {
+    const db = await openDatabase();
+    db.close();
+    const session = makeSession({ puzzleType: 'storage-reopen' });
+    await saveSession(session);
+    expect(await getSession(session.id)).toEqual(session);
+  });
+
+  it('удаляет все незавершённые партии выбранного типа', async () => {
+    const first = makeSession({ puzzleType: 'storage-replace' });
+    const second = makeSession({ puzzleType: 'storage-replace' });
+    const other = makeSession({ puzzleType: 'storage-keep' });
+    await saveSession(first);
+    await saveSession(second);
+    await saveSession(other);
+    await deletePlayingSessions('storage-replace');
+    expect(await findUnfinishedSession('storage-replace')).toBeUndefined();
+    expect((await findUnfinishedSession('storage-keep'))?.id).toBe(other.id);
   });
 
   it('не считает завершённую игру незавершённой', async () => {

@@ -8,8 +8,12 @@ import {
   undoHistory,
   type History,
 } from '../core/history';
-import type { MoveOutcome, PuzzleRuntime } from '../core/types';
-import { saveSession, type StoredSession } from '../storage/sessions';
+import { PuzzleHintTimeoutError, type MoveOutcome, type PuzzleRuntime } from '../core/types';
+import {
+  SESSION_STORAGE_VERSION,
+  saveSession,
+  type StoredSession,
+} from '../storage/sessions';
 import { useActiveTimer } from './useActiveTimer';
 
 export interface LoadedSession {
@@ -113,16 +117,26 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
     () => session.history.entries[session.history.index] ?? session.history.entries[0],
     [session],
   );
+  const solvedOnLoad = useMemo(() => {
+    if (session.status === 'won') return false;
+    try {
+      return runtime.isSolved(initialState);
+    } catch {
+      return false;
+    }
+  }, [runtime, session.status, initialState]);
+  const initialStatus: 'playing' | 'won' =
+    session.status === 'won' || solvedOnLoad ? 'won' : 'playing';
   const reducer = useMemo(
     () => createReducer(runtime, initialState),
     [runtime, initialState],
   );
   const [state, dispatch] = useReducer(reducer, {
     history: session.history,
-    status: session.status,
+    status: initialStatus,
     message: null,
     hint: null,
-    justWon: false,
+    justWon: solvedOnLoad,
   });
 
   const timer = useActiveTimer(session.elapsedMs, state.status === 'playing');
@@ -137,7 +151,7 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
       id: session.id,
       puzzleType: session.puzzleType,
       puzzleFormatVersion: runtime.meta.formatVersion,
-      storageVersion: 1,
+      storageVersion: SESSION_STORAGE_VERSION,
       difficulty: session.difficulty,
       definition: session.definition,
       seed: session.seed,
@@ -153,7 +167,10 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
 
   const flush = useCallback(() => {
     saveSession(buildStored()).catch(() => {
-      // Сохранение не должно ломать партию; повтор произойдёт на следующем ходе.
+      dispatch({
+        type: 'invalid',
+        message: 'Не удалось сохранить прогресс. Перезагрузите приложение.',
+      });
     });
   }, [buildStored]);
 
@@ -194,9 +211,15 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
           message: 'Подсказка не нашлась: возможно, разбиение зашло в тупик. Отмените ход.',
         });
       }
-    } catch {
+    } catch (error) {
       dispatch({ type: 'hint', hint: null });
-      dispatch({ type: 'invalid', message: 'Не удалось получить подсказку.' });
+      dispatch({
+        type: 'invalid',
+        message:
+          error instanceof PuzzleHintTimeoutError
+            ? 'Подсказка считается слишком долго. Попробуйте ещё раз.'
+            : 'Не удалось получить подсказку.',
+      });
     }
   }, [runtime]);
 
@@ -215,6 +238,7 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
     hint: state.hint,
     justWon: state.justWon,
     elapsedMs: timer.elapsedMs,
+    getElapsedMs: timer.getElapsed,
     canUndo: state.status === 'playing' && canUndo(state.history),
     canRedo: state.status === 'playing' && canRedo(state.history),
     applyMove,

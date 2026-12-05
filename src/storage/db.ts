@@ -5,11 +5,12 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 
 export function openDatabase(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB недоступна в этом окружении'));
       return;
     }
+    let settled = false;
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = (event) => {
       const db = request.result;
@@ -24,12 +25,30 @@ export function openDatabase(): Promise<IDBDatabase> {
       // Не удаляем неизвестные хранилища: сохранения чужих версий должны выжить.
     };
     request.onsuccess = () => {
+      if (settled) {
+        request.result.close();
+        return;
+      }
+      settled = true;
       const db = request.result;
-      db.onversionchange = () => db.close();
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
       resolve(db);
     };
-    request.onerror = () => reject(request.error ?? new Error('Не удалось открыть IndexedDB'));
-    request.onblocked = () => reject(new Error('IndexedDB заблокирована другой вкладкой'));
+    request.onerror = () => {
+      settled = true;
+      reject(request.error ?? new Error('Не удалось открыть IndexedDB'));
+    };
+    request.onblocked = () => {
+      settled = true;
+      reject(new Error('IndexedDB заблокирована другой вкладкой'));
+    };
+  });
+  dbPromise = opening.catch((error: unknown) => {
+    dbPromise = null;
+    throw error;
   });
   return dbPromise;
 }
@@ -49,6 +68,10 @@ export function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-export function resetDatabaseForTests(): void {
+export function resetDatabaseConnection(): void {
   dbPromise = null;
+}
+
+export function resetDatabaseForTests(): void {
+  resetDatabaseConnection();
 }

@@ -3,7 +3,12 @@ import type { Difficulty, PuzzleRuntime } from '../core/types';
 import type { History } from '../core/history';
 import { registry } from '../puzzles/registry';
 import { DIFFICULTY_LABELS } from '../core/difficulty';
-import { getSession, recordCompletion, type StoredSession } from '../storage/sessions';
+import {
+  SESSION_STORAGE_VERSION,
+  getSession,
+  recordCompletion,
+  type StoredSession,
+} from '../storage/sessions';
 import { formatDuration } from '../app/format';
 import { useGameSession, type LoadedSession } from '../app/useGameSession';
 import { Icon } from '../components/Icons';
@@ -86,6 +91,7 @@ function loadStoredSession(stored: StoredSession): LoadedData | null {
   const runtime = registry.get(stored.puzzleType);
   if (!runtime) return null;
   if (stored.puzzleFormatVersion !== runtime.meta.formatVersion) return null;
+  if (stored.storageVersion > SESSION_STORAGE_VERSION) return null;
   try {
     const definition = runtime.parseDefinition(stored.definition);
     if (stored.history.length === 0) return null;
@@ -131,11 +137,11 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
   useEffect(() => {
     if (!game.justWon || recorded.current) return;
     recorded.current = true;
-    const elapsed = Math.max(1, game.elapsedMs);
+    const elapsed = Math.max(1, game.getElapsedMs());
     recordCompletion(session.puzzleType, session.difficulty, elapsed)
       .catch(() => undefined)
       .finally(() => game.acknowledgeWin());
-  }, [game.justWon, game.elapsedMs, game.acknowledgeWin, session]);
+  }, [game.justWon, game.getElapsedMs, game.acknowledgeWin, session]);
 
   useEffect(() => {
     if (!game.message) return;

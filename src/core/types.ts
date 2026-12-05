@@ -85,3 +85,11 @@ export class PuzzleDataError extends Error {
     this.name = 'PuzzleDataError';
   }
 }
+
+/** Поиск подсказки не уложился в лимит времени. Это не тупик. */
+export class PuzzleHintTimeoutError extends Error {
+  constructor(message = 'Поиск подсказки занял слишком много времени') {
+    super(message);
+    this.name = 'PuzzleHintTimeoutError';
+  }
+}

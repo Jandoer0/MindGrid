@@ -1,4 +1,4 @@
-import type { Difficulty } from '../../../core/types';
+import { PuzzleHintTimeoutError, type Difficulty } from '../../../core/types';
 import { classifyDifficulty } from './difficulty';
 import { countSolutions, solve } from './solver';
 import {
@@ -89,7 +89,10 @@ export function generateShikaku(options: GenerateOptions): GeneratedPuzzle {
   }
 
   if (fallback) {
-    return { definition: fallback, seed, difficulty: classifyDifficulty(fallback), attempts };
+    const actual = classifyDifficulty(fallback);
+    if (actual === difficulty) {
+      return { definition: fallback, seed, difficulty, attempts };
+    }
   }
   throw new GenerationError('Не удалось сгенерировать головоломку за отведённое время');
 }
@@ -212,6 +215,7 @@ export function getHint(state: ShikakuState): ShikakuHint | null {
     clues: state.clues,
   };
   const result = solve(definition, { limit: 1, timeoutMs: 700, placed: state.rects });
+  if (result.timedOut) throw new PuzzleHintTimeoutError();
   const solution = result.solutions[0];
   if (!solution) return null;
   const missing = solution.find(

@@ -154,7 +154,7 @@ function ShikakuBoard({
   );
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (disabled) return;
+    if (disabled || dragRef.current) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const cell = cellFromEvent(event.clientX, event.clientY);
     if (!cell) return;

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   dragRect,
   readCurrentSession,
+  readSessions,
   startEasyGame,
   tapRect,
   touchDragRect,
@@ -79,6 +80,25 @@ test('тема сохраняется между запусками', async ({ p
     'aria-checked',
     'true',
   );
+});
+
+test('замена незавершённой партии требует подтверждения', async ({ page }) => {
+  const { definition, solution } = await startEasyGame(page);
+  const first = solution[0];
+  if (!first) throw new Error('Пустое решение');
+  await dragRect(page, definition, first);
+  await page.getByRole('button', { name: 'В каталог' }).click();
+  await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Средняя' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('будет удалена');
+  await confirm.getByRole('button', { name: 'Начать заново' }).click();
+
+  await expect(page.locator('.shikaku-board')).toBeVisible();
+  const sessions = await readSessions(page);
+  expect(sessions).toHaveLength(1);
+  expect(sessions[0]?.difficulty).toBe('medium');
 });
 
 test('новая сессия создаётся после завершения игры', async ({ page }) => {

@@ -233,6 +233,27 @@
   gap: 8px;
 }
 
+.replace-confirm {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
+}
+
+.replace-confirm p {
+  color: var(--danger);
+  font-size: 12.5px;
+  margin-bottom: 9px;
+}
+
+.replace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 .catalog-loading {
   padding: 14px;
   text-align: center;

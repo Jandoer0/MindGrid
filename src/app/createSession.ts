@@ -10,10 +10,7 @@ import { generatePuzzle } from '../workers/dispatcher';
 interface GeneratedPayload {
   readonly definition: unknown;
   readonly seed?: unknown;
-  readonly difficulty?: unknown;
 }
-
-const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 
 function isGeneratedPayload(value: unknown): value is GeneratedPayload {
   if (typeof value !== 'object' || value === null) return false;
@@ -50,17 +47,13 @@ export async function createSession(
   const definition = runtime.parseDefinition(raw.definition);
   const state = runtime.createInitialState(definition);
   const serializedState = runtime.serializeState(state);
-  const actualDifficulty =
-    typeof raw.difficulty === 'string' && DIFFICULTIES.includes(raw.difficulty as Difficulty)
-      ? (raw.difficulty as Difficulty)
-      : difficulty;
   const now = Date.now();
   const session: StoredSession = {
     id: createId(),
     puzzleType,
     puzzleFormatVersion: runtime.meta.formatVersion,
     storageVersion: SESSION_STORAGE_VERSION,
-    difficulty: actualDifficulty,
+    difficulty,
     definition,
     seed: typeof raw.seed === 'number' ? raw.seed : seed,
     state: serializedState,

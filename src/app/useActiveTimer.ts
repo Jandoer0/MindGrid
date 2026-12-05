@@ -40,6 +40,7 @@ export function useActiveTimer(initialMs: number, enabled: boolean) {
       if (startedAtRef.current !== null) {
         accumulatedRef.current += Date.now() - startedAtRef.current;
         startedAtRef.current = null;
+        setElapsedMs(accumulatedRef.current);
       }
     };
   }, [enabled, visible]);

@@ -35,6 +35,11 @@ function getWorker(): Worker | null {
       worker?.terminate();
       worker = null;
     };
+    worker.onmessageerror = () => {
+      failAll(new Error('Не удалось прочитать ответ воркера'));
+      worker?.terminate();
+      worker = null;
+    };
     return worker;
   } catch {
     return null;
@@ -64,8 +69,11 @@ export async function generatePuzzle(
   const id = ++sequence;
   return new Promise<unknown>((resolve, reject) => {
     const timer = setTimeout(() => {
-      pending.delete(id);
-      reject(new Error('Генерация заняла слишком много времени'));
+      // Зависший воркер пересоздаётся, иначе следующие запросы будут ждать
+      // тот же таймаут при уже исчерпанном бюджете генерации.
+      worker?.terminate();
+      worker = null;
+      failAll(new Error('Генерация заняла слишком много времени'));
     }, WORKER_TIMEOUT_MS);
     pending.set(id, { resolve, reject, timer });
     instance.postMessage({

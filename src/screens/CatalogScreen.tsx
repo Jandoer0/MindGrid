@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Difficulty } from '../core/types';
 import type { PuzzleRegistry } from '../core/registry';
 import { DIFFICULTY_LABELS } from '../core/difficulty';
-import { listSessions, type StoredSession } from '../storage/sessions';
+import {
+  deletePlayingSessions,
+  listSessions,
+  type StoredSession,
+} from '../storage/sessions';
 import { formatDuration } from '../app/format';
 import { pluralRu } from '../app/plural';
 import { Icon } from '../components/Icons';
@@ -22,6 +26,7 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
   const [sessions, setSessions] = useState<StoredSession[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [generating, setGenerating] = useState<Generating | null>(null);
+  const [confirming, setConfirming] = useState<Generating | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const mounted = useRef(true);
   const modules = registry.list();
@@ -53,6 +58,20 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
     } finally {
       if (mounted.current) setGenerating(null);
     }
+  };
+
+  const confirmStart = async () => {
+    const target = confirming;
+    if (!target || generating) return;
+    setConfirming(null);
+    setStartError(null);
+    try {
+      await deletePlayingSessions(target.puzzleType);
+    } catch {
+      if (mounted.current) setStartError('Не удалось заменить прежнюю партию.');
+      return;
+    }
+    await start(target.puzzleType, target.difficulty);
   };
 
   return (
@@ -103,12 +122,10 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
                 <p className="game-card-subtitle">Логика · заполнение поля</p>
               </div>
               <span className="game-card-badge">
-                {runtime.meta.difficulties.length}{' '}
-                {pluralRu(runtime.meta.difficulties.length, [
-                  'уровень',
-                  'уровня',
-                  'уровней',
-                ])}
+                {`${runtime.meta.difficulties.length} ${pluralRu(
+                  runtime.meta.difficulties.length,
+                  ['уровень', 'уровня', 'уровней'],
+                )}`}
               </span>
             </div>
 
@@ -145,8 +162,15 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
                     key={difficulty}
                     type="button"
                     className="button button--difficulty"
-                    disabled={generating !== null}
-                    onClick={() => void start(runtime.meta.puzzleType, difficulty)}
+                    disabled={sessions === null || generating !== null || confirming !== null}
+                    onClick={() => {
+                      const target = {
+                        puzzleType: runtime.meta.puzzleType,
+                        difficulty,
+                      };
+                      if (unfinished) setConfirming(target);
+                      else void start(target.puzzleType, difficulty);
+                    }}
                   >
                     <span>{DIFFICULTY_LABELS[difficulty]}</span>
                     {activeHere === difficulty ? (
@@ -156,6 +180,32 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
                 ))}
               </div>
             </div>
+
+            {confirming?.puzzleType === runtime.meta.puzzleType ? (
+              <div
+                className="replace-confirm"
+                role="alertdialog"
+                aria-label="Начать новую партию"
+              >
+                <p>Незавершённая партия будет удалена. Продолжить?</p>
+                <div className="replace-actions">
+                  <button
+                    type="button"
+                    className="button button--small button--primary"
+                    onClick={() => void confirmStart()}
+                  >
+                    Начать заново
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--small button--ghost"
+                    onClick={() => setConfirming(null)}
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </article>
         );
       })}

@@ -1,5 +1,10 @@
 import type { Difficulty } from '../core/types';
-import { openDatabase, requestResult, transactionDone } from './db';
+import {
+  openDatabase,
+  requestResult,
+  resetDatabaseConnection,
+  transactionDone,
+} from './db';
 
 export const SESSION_STORAGE_VERSION = 1;
 
@@ -44,17 +49,51 @@ export async function findUnfinishedSession(
   );
 }
 
-export async function saveSession(session: StoredSession): Promise<void> {
+function isInvalidStateError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as { name?: unknown }).name === 'InvalidStateError'
+  );
+}
+
+async function putSession(session: StoredSession): Promise<void> {
   const db = await openDatabase();
   const tx = db.transaction('sessions', 'readwrite');
   tx.objectStore('sessions').put(session);
   await transactionDone(tx);
 }
 
+export async function saveSession(session: StoredSession): Promise<void> {
+  try {
+    await putSession(session);
+  } catch (error) {
+    if (!isInvalidStateError(error)) throw error;
+    // Соединение закрылось из-за обновления схемы в другой вкладке:
+    // открываем заново и один раз повторяем запись.
+    resetDatabaseConnection();
+    await putSession(session);
+  }
+}
+
 export async function deleteSession(id: string): Promise<void> {
   const db = await openDatabase();
   const tx = db.transaction('sessions', 'readwrite');
   tx.objectStore('sessions').delete(id);
+  await transactionDone(tx);
+}
+
+export async function deletePlayingSessions(puzzleType: string): Promise<void> {
+  const sessions = await listSessions();
+  const ids = sessions
+    .filter((session) => session.puzzleType === puzzleType && session.status === 'playing')
+    .map((session) => session.id);
+  if (ids.length === 0) return;
+  const db = await openDatabase();
+  const tx = db.transaction('sessions', 'readwrite');
+  const store = tx.objectStore('sessions');
+  for (const id of ids) store.delete(id);
   await transactionDone(tx);
 }
 
