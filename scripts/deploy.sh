@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Полный цикл выката MindGrid: проверки → push → образ в GHCR → рестарт → health-check.
+# Точечные пропуски: SKIP_CHECKS=1, SKIP_PUSH=1, SKIP_REMOTE=1, --dry-run.
+# Проверки живут здесь: отдельно перед `npm run deploy` их не запускают.
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+IMAGE="${IMAGE:-ghcr.io/jandoer0/mindgrid}"
+REMOTE="${REMOTE:-podman-svc}"
+BRANCH="${BRANCH:-main}"
+DOMAIN="${DOMAIN:-mindgrid.local}"
+CONTAINER="${CONTAINER:-mindgrid}"
+DRY_RUN=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --help | -h)
+      sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Неизвестный аргумент: $arg" >&2
+      exit 2
+      ;;
+  esac
+done
+
+run() {
+  if [ "$DRY_RUN" = "1" ]; then
+    printf '+ %s\n' "$*"
+  else
+    "$@"
+  fi
+}
+
+remote() {
+  if [ "$DRY_RUN" = "1" ]; then
+    printf '+ ssh %s %q\n' "$REMOTE" "$*"
+  else
+    ssh "$REMOTE" "$*"
+  fi
+}
+
+if [ "$(git rev-parse --abbrev-ref HEAD)" != "$BRANCH" ]; then
+  echo "Деплой разрешён только из ветки $BRANCH" >&2
+  exit 1
+fi
+if [ "${SKIP_PUSH:-0}" != "1" ] && [ -n "$(git status --porcelain)" ]; then
+  echo 'Рабочее дерево содержит незакоммиченные изменения. Закоммитьте их перед выкатом.' >&2
+  exit 1
+fi
+
+if [ "${SKIP_CHECKS:-0}" != "1" ]; then
+  echo '== Проверки =='
+  run npm run lint
+  run npm run typecheck
+  run npm run test
+  run npm run build
+fi
+
+SHA="$(git rev-parse --short=7 HEAD)"
+echo "== Коммит $SHA =="
+
+if [ "${SKIP_PUSH:-0}" != "1" ]; then
+  echo '== Push =='
+  run git push origin "$BRANCH"
+fi
+
+if [ "${SKIP_REMOTE:-0}" = "1" ]; then
+  echo '== Удалённая часть пропущена (SKIP_REMOTE=1) =='
+  exit 0
+fi
+
+if [ "$DRY_RUN" = "1" ]; then
+  echo '== Удалённая часть (dry-run) =='
+  remote podman pull "$IMAGE:$SHA"
+  remote podman pull "$IMAGE:latest"
+  remote systemctl --user restart "$CONTAINER"
+  remote "systemctl --user is-active $CONTAINER"
+  remote "podman exec $CONTAINER wget -qO- http://127.0.0.1:8080/healthz"
+  remote "curl -sk -o /dev/null -w '%{http_code}' --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/healthz"
+  remote "podman inspect $CONTAINER --format '{{.ImageName}} {{index .Config.Labels \"org.opencontainers.image.version\"}}'"
+  exit 0
+fi
+
+echo "== Ожидание образа $SHA в GHCR =="
+ready=0
+for _ in $(seq 1 40); do
+  if ssh "$REMOTE" "podman pull -q '$IMAGE:$SHA'" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 15
+done
+if [ "$ready" != "1" ]; then
+  echo "Образ $IMAGE:$SHA не появился в GHCR за отведённое время" >&2
+  exit 1
+fi
+
+echo '== Выкат =='
+remote "podman pull -q '$IMAGE:latest'"
+remote "systemctl --user restart '$CONTAINER'"
+sleep 2
+remote "systemctl --user is-active '$CONTAINER'"
+
+echo '== Health-check =='
+remote "podman exec '$CONTAINER' wget -qO- http://127.0.0.1:8080/healthz"
+status="$(ssh "$REMOTE" "curl -sk -o /dev/null -w '%{http_code}' --resolve '$DOMAIN:443:127.0.0.1' 'https://$DOMAIN/healthz'")"
+if [ "$status" != "200" ]; then
+  echo "Caddy вернул $status вместо 200" >&2
+  exit 1
+fi
+echo "Caddy: $status"
+
+remote "podman inspect '$CONTAINER' --format '{{.ImageName}} {{index .Config.Labels \"org.opencontainers.image.version\"}}'"
+echo '== Готово =='

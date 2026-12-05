@@ -1,0 +1,5 @@
+# Фрагмент для /mnt/media/containers/caddy/config/Caddyfile.
+# TLS и глобальные настройки наследуются от существующего Caddyfile.
+mindgrid.local {
+	reverse_proxy mindgrid:8080
+}

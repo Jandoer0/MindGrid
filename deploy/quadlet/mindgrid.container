@@ -1,0 +1,21 @@
+[Unit]
+Description=MindGrid — офлайн-головоломки (статическая PWA)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=ghcr.io/jandoer0/mindgrid:latest
+ContainerName=mindgrid
+Network=services-net.network
+AutoUpdate=registry
+HealthCmd=wget -qO- http://127.0.0.1:8080/healthz
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=10s
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
