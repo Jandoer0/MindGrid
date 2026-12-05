@@ -1,0 +1,99 @@
+import { expect, test } from '@playwright/test';
+import {
+  dragRect,
+  readCurrentSession,
+  startEasyGame,
+  tapRect,
+  touchDragRect,
+} from './helpers';
+
+test('каталог не ходит во внешнюю сеть и отдаёт manifest', async ({ page }) => {
+  const external: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith('http') && url.hostname !== '127.0.0.1') {
+      external.push(request.url());
+    }
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shikaku' })).toBeVisible();
+
+  const manifest = await page.request.get('/manifest.webmanifest');
+  expect(manifest.status()).toBe(200);
+  expect(manifest.headers()['content-type']).toContain('manifest');
+  expect(external).toEqual([]);
+});
+
+test('партия сохраняется, завершается и попадает в статистику', async ({ page }) => {
+  const { definition, solution } = await startEasyGame(page);
+  expect(solution.length).toBeGreaterThan(0);
+
+  const first = solution[0];
+  if (!first) throw new Error('Пустое решение');
+  await dragRect(page, definition, first);
+  await expect(page.locator('.shikaku-rect')).toHaveCount(1);
+
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.locator('.shikaku-board')).toBeVisible();
+  await expect(page.locator('.shikaku-rect')).toHaveCount(1);
+
+  for (const rect of solution.slice(1)) {
+    await dragRect(page, definition, rect);
+  }
+
+  const win = page.getByRole('dialog');
+  await expect(win).toContainText('Поле собрано');
+  await expect(win).toContainText('Сложность');
+  await win.getByRole('button', { name: 'В каталог' }).click();
+
+  await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
+  await page.getByRole('button', { name: 'Статистика' }).click();
+  await expect(page.getByRole('heading', { name: 'Shikaku' })).toBeVisible();
+  await expect(page.getByText('1 партия').first()).toBeVisible();
+});
+
+test('сенсорное выделение и удаление прямоугольника', async ({ page, context }) => {
+  const { definition, solution } = await startEasyGame(page);
+  const first = solution[0];
+  if (!first) throw new Error('Пустое решение');
+
+  await touchDragRect(page, context, definition, first);
+  await expect(page.locator('.shikaku-rect')).toHaveCount(1);
+
+  await tapRect(page, definition, first);
+  await expect(page.locator('.shikaku-rect')).toHaveCount(0);
+});
+
+test('тема сохраняется между запусками', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Настройки' }).click();
+  await page.getByRole('radio', { name: /Тёмная/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('radio', { name: /Тёмная/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+});
+
+test('новая сессия создаётся после завершения игры', async ({ page }) => {
+  const { definition, solution } = await startEasyGame(page);
+  for (const rect of solution) {
+    await dragRect(page, definition, rect);
+  }
+  const win = page.getByRole('dialog');
+  await expect(win).toContainText('Поле собрано');
+  await win.getByRole('button', { name: 'Ещё партия' }).click();
+  await expect(page.locator('.shikaku-board')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.shikaku-rect')).toHaveCount(0);
+
+  const session = await readCurrentSession(page);
+  expect(session.status).toBe('playing');
+  expect(session.history).toHaveLength(1);
+});

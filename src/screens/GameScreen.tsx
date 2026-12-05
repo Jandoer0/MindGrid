@@ -1,0 +1,275 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Difficulty, PuzzleRuntime } from '../core/types';
+import type { History } from '../core/history';
+import { registry } from '../puzzles/registry';
+import { DIFFICULTY_LABELS } from '../core/difficulty';
+import { getSession, recordCompletion, type StoredSession } from '../storage/sessions';
+import { formatDuration } from '../app/format';
+import { useGameSession, type LoadedSession } from '../app/useGameSession';
+import { Icon } from '../components/Icons';
+
+interface GameScreenProps {
+  readonly sessionId: string;
+  readonly onExit: () => void;
+  readonly onCreate: (puzzleType: string, difficulty: Difficulty) => Promise<void>;
+}
+
+interface LoadedData {
+  readonly runtime: PuzzleRuntime;
+  readonly session: LoadedSession;
+}
+
+export function GameScreen({ sessionId, onExit, onCreate }: GameScreenProps) {
+  const [data, setData] = useState<LoadedData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setData(null);
+    setError(null);
+    getSession(sessionId)
+      .then((stored) => {
+        if (cancelled) return;
+        if (!stored) {
+          setError('Сохранённая игра не найдена в этом браузере.');
+          return;
+        }
+        const loaded = loadStoredSession(stored);
+        if (!loaded) {
+          setError('Это сохранение создано другой версией приложения.');
+          return;
+        }
+        setData(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setError('Не удалось открыть сохранение.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  if (error) {
+    return (
+      <div className="screen screen--center">
+        <p className="notice notice--error" role="alert">
+          {error}
+        </p>
+        <button type="button" className="button button--primary" onClick={onExit}>
+          В каталог
+        </button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="screen screen--center" aria-live="polite">
+        <span className="spinner spinner--large" />
+        <p className="muted">Открываем партию…</p>
+      </div>
+    );
+  }
+
+  return (
+    <GameSessionView
+      key={data.session.id}
+      runtime={data.runtime}
+      session={data.session}
+      onExit={onExit}
+      onCreate={onCreate}
+    />
+  );
+}
+
+function loadStoredSession(stored: StoredSession): LoadedData | null {
+  const runtime = registry.get(stored.puzzleType);
+  if (!runtime) return null;
+  if (stored.puzzleFormatVersion !== runtime.meta.formatVersion) return null;
+  try {
+    const definition = runtime.parseDefinition(stored.definition);
+    if (stored.history.length === 0) return null;
+    if (stored.historyIndex < 0 || stored.historyIndex >= stored.history.length) return null;
+    const entries = stored.history.map((entry) => runtime.parseState(definition, entry));
+    const current = entries[stored.historyIndex];
+    if (current === undefined) return null;
+    if (!runtime.matchesDefinition(current, definition)) return null;
+    const history: History<unknown> = { entries, index: stored.historyIndex };
+    return {
+      runtime,
+      session: {
+        id: stored.id,
+        puzzleType: stored.puzzleType,
+        difficulty: stored.difficulty,
+        seed: stored.seed,
+        startedAt: stored.startedAt,
+        elapsedMs: stored.elapsedMs,
+        status: stored.status === 'won' ? 'won' : 'playing',
+        definition,
+        history,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface SessionViewProps {
+  readonly runtime: PuzzleRuntime;
+  readonly session: LoadedSession;
+  readonly onExit: () => void;
+  readonly onCreate: (puzzleType: string, difficulty: Difficulty) => Promise<void>;
+}
+
+function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProps) {
+  const game = useGameSession(session, runtime);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const recorded = useRef(false);
+  const GameView = runtime.GameView;
+
+  useEffect(() => {
+    if (!game.justWon || recorded.current) return;
+    recorded.current = true;
+    const elapsed = Math.max(1, game.elapsedMs);
+    recordCompletion(session.puzzleType, session.difficulty, elapsed)
+      .catch(() => undefined)
+      .finally(() => game.acknowledgeWin());
+  }, [game.justWon, game.elapsedMs, game.acknowledgeWin, session]);
+
+  useEffect(() => {
+    if (!game.message) return;
+    const timeout = window.setTimeout(game.dismissMessage, 3600);
+    return () => window.clearTimeout(timeout);
+  }, [game.message, game.dismissMessage]);
+
+  const startNew = async () => {
+    if (creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      await onCreate(session.puzzleType, session.difficulty);
+    } catch {
+      setCreateError('Не удалось подготовить новую головоломку.');
+      setCreating(false);
+    }
+  };
+
+  const solved = game.status === 'won';
+
+  return (
+    <div className="screen game-screen">
+      <header className="game-header">
+        <button type="button" className="icon-button" onClick={onExit} aria-label="В каталог">
+          <Icon name="back" />
+        </button>
+        <div className="game-title">
+          <h1>{runtime.meta.title}</h1>
+          <p>{DIFFICULTY_LABELS[session.difficulty]}</p>
+        </div>
+        <span className={`timer${solved ? ' is-stopped' : ''}`} aria-label="Время игры">
+          {formatDuration(game.elapsedMs)}
+        </span>
+      </header>
+
+      <div className="board-wrap">
+        <GameView
+          definition={session.definition}
+          state={game.current}
+          hint={game.hint}
+          disabled={solved}
+          onMove={game.applyMove}
+          onInvalidMove={game.invalidMove}
+        />
+        {solved ? (
+          <div
+            className="win-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="win-title"
+          >
+            <div className="win-card">
+              <span className="win-badge" aria-hidden="true">
+                <Icon name="check" size={26} />
+              </span>
+              <h2 id="win-title">Поле собрано</h2>
+              <p className="win-subtitle">Все прямоугольники на своих местах.</p>
+              <dl className="win-stats">
+                <div>
+                  <dt>Время</dt>
+                  <dd>{formatDuration(game.elapsedMs)}</dd>
+                </div>
+                <div>
+                  <dt>Сложность</dt>
+                  <dd>{DIFFICULTY_LABELS[session.difficulty]}</dd>
+                </div>
+              </dl>
+              <div className="win-actions">
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => void startNew()}
+                  disabled={creating}
+                >
+                  {creating ? <span className="spinner" /> : <Icon name="play" size={18} />}
+                  Ещё партия
+                </button>
+                <button type="button" className="button button--ghost" onClick={onExit}>
+                  В каталог
+                </button>
+              </div>
+              {createError ? (
+                <p className="notice notice--error" role="alert">
+                  {createError}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <p className="game-message" aria-live="polite">
+        {game.message ?? ''}
+      </p>
+
+      <div className="game-toolbar" role="toolbar" aria-label="Действия в игре">
+        <button
+          type="button"
+          className="tool-button"
+          onClick={game.requestHint}
+          disabled={solved}
+        >
+          <Icon name="hint" />
+          <span>Подсказка</span>
+        </button>
+        <button
+          type="button"
+          className="tool-button"
+          onClick={game.undo}
+          disabled={!game.canUndo}
+        >
+          <Icon name="undo" />
+          <span>Отменить</span>
+        </button>
+        <button
+          type="button"
+          className="tool-button"
+          onClick={game.redo}
+          disabled={!game.canRedo}
+        >
+          <Icon name="redo" />
+          <span>Повторить</span>
+        </button>
+        <button type="button" className="tool-button" onClick={game.reset} disabled={solved}>
+          <Icon name="clear" />
+          <span>Очистить</span>
+        </button>
+      </div>
+
+      <p className="game-hintline">
+        Ведите по клеткам, чтобы выделить прямоугольник. Касание готового прямоугольника
+        удаляет его.
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import {
+  SESSION_STORAGE_VERSION,
+  findUnfinishedSession,
+  getSession,
+  listSessions,
+  listStats,
+  recordCompletion,
+  saveSession,
+  statId,
+  type StoredSession,
+} from './sessions';
+import { DEFAULT_SETTINGS, loadSettings, normalizeSettings, saveSettings } from './settings';
+
+function makeSession(overrides: Partial<StoredSession> = {}): StoredSession {
+  return {
+    id: `test-${Math.random().toString(36).slice(2)}`,
+    puzzleType: 'storage-test',
+    puzzleFormatVersion: 1,
+    storageVersion: SESSION_STORAGE_VERSION,
+    difficulty: 'easy',
+    definition: { width: 3, height: 3, clues: [] },
+    seed: 42,
+    state: { rects: [] },
+    history: [{ rects: [] }],
+    historyIndex: 0,
+    startedAt: 1000,
+    elapsedMs: 0,
+    status: 'playing',
+    updatedAt: Date.now(),
+    ...overrides,
+  };
+}
+
+describe('хранение сессий', () => {
+  it('сохраняет, читает и находит незавершённую игру', async () => {
+    const session = makeSession();
+    await saveSession(session);
+    expect(await getSession(session.id)).toEqual(session);
+    const unfinished = await findUnfinishedSession('storage-test');
+    expect(unfinished?.id).toBe(session.id);
+    expect((await listSessions()).some((item) => item.id === session.id)).toBe(true);
+  });
+
+  it('не теряет сохранения неизвестных типов', async () => {
+    const unknown = makeSession({ puzzleType: 'future-puzzle' });
+    await saveSession(unknown);
+    expect((await listSessions()).some((item) => item.id === unknown.id)).toBe(true);
+    expect(await findUnfinishedSession('future-puzzle')).toMatchObject({ id: unknown.id });
+  });
+
+  it('не считает завершённую игру незавершённой', async () => {
+    const session = makeSession({ status: 'won', puzzleType: 'storage-won' });
+    await saveSession(session);
+    expect(await findUnfinishedSession('storage-won')).toBeUndefined();
+  });
+});
+
+describe('статистика', () => {
+  it('накапливает партии и хранит лучшее время', async () => {
+    await recordCompletion('storage-stats', 'easy', 9000);
+    await recordCompletion('storage-stats', 'easy', 5000);
+    const row = (await listStats()).find((item) => item.id === statId('storage-stats', 'easy'));
+    expect(row).toMatchObject({
+      completed: 2,
+      totalTimeMs: 14000,
+      bestTimeMs: 5000,
+    });
+  });
+});
+
+describe('настройки', () => {
+  it('возвращает значения по умолчанию для неизвестных данных', () => {
+    expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(normalizeSettings({ theme: 'neon' })).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('сохраняет и читает тему', async () => {
+    await saveSettings({ theme: 'dark' });
+    expect(await loadSettings()).toEqual({ theme: 'dark' });
+    await saveSettings({ theme: 'system' });
+    expect(await loadSettings()).toEqual({ theme: 'system' });
+  });
+});

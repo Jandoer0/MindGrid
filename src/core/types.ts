@@ -1,0 +1,87 @@
+import type { ComponentType } from 'react';
+
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+export interface PuzzleMeta {
+  readonly puzzleType: string;
+  readonly formatVersion: number;
+  readonly title: string;
+  readonly description: string;
+  readonly difficulties: readonly Difficulty[];
+  readonly rules?: readonly string[];
+}
+
+/**
+ * Результат хода. Отказ — штатная ситуация (некорректное выделение),
+ * поэтому причина возвращается данными, а не исключением.
+ */
+export type MoveOutcome<State> =
+  | { readonly ok: true; readonly state: State }
+  | { readonly ok: false; readonly reason: string };
+
+/**
+ * Контракт движка головоломки. Движок не знает о React, DOM и хранилище.
+ * Данные на границе (definition, сериализованное состояние) приходят как
+ * unknown и проверяются самим движком.
+ */
+export interface PuzzleEngine<Definition, State, Move, Hint> {
+  /** Проверяет и нормализует определение; бросает ошибку при неверных данных. */
+  parseDefinition(value: unknown): Definition;
+
+  createInitialState(definition: Definition): State;
+
+  /** Проверяет и нормализует сериализованное состояние. */
+  parseState(definition: Definition, value: unknown): State;
+
+  applyMove(state: State, move: Move): MoveOutcome<State>;
+
+  isSolved(state: State): boolean;
+
+  serializeState(state: State): unknown;
+
+  /** Следующий корректный ход или null, если подсказывать нечего. */
+  getHint(state: State): Hint | null;
+
+  /** Проверяет, что сериализованное состояние относится к определению. */
+  matchesDefinition(state: State, definition: Definition): boolean;
+}
+
+export interface GameViewProps {
+  readonly definition: unknown;
+  readonly state: unknown;
+  readonly hint: unknown | null;
+  readonly disabled: boolean;
+  readonly onMove: (move: unknown) => void;
+  readonly onInvalidMove?: (message: string) => void;
+}
+
+/**
+ * Реестр работает с разнородными движками через unknown-границу,
+ * сохраняя строгую типизацию внутри модулей.
+ */
+export interface PuzzleRuntime {
+  readonly meta: PuzzleMeta;
+  parseDefinition(value: unknown): unknown;
+  createInitialState(definition: unknown): unknown;
+  parseState(definition: unknown, value: unknown): unknown;
+  applyMove(state: unknown, move: unknown): MoveOutcome<unknown>;
+  isSolved(state: unknown): boolean;
+  serializeState(state: unknown): unknown;
+  getHint(state: unknown): unknown | null;
+  matchesDefinition(state: unknown, definition: unknown): boolean;
+  generate(params: GenerateParams): unknown;
+  readonly GameView: ComponentType<GameViewProps>;
+  readonly Preview?: ComponentType;
+}
+
+export interface GenerateParams {
+  readonly difficulty: Difficulty;
+  readonly seed?: number;
+}
+
+export class PuzzleDataError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PuzzleDataError';
+  }
+}

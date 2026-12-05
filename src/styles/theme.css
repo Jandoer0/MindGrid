@@ -1,0 +1,89 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f4ef;
+  --surface: #fffdfa;
+  --surface-2: #f1ece3;
+  --text: #2c2a27;
+  --muted: #6d675e;
+  --line: #e2dbcf;
+  --line-strong: #cec4b5;
+  --accent: #3f6b58;
+  --accent-soft: #e3ede7;
+  --accent-text: #ffffff;
+  --field: #eee8dd;
+  --grid-line: rgba(65, 57, 44, 0.16);
+  --rect-border: #3b3630;
+  --clue-text: #2b2722;
+  --danger: #a4423a;
+  --danger-soft: #f7e2de;
+  --shadow: 0 20px 44px -28px rgba(50, 42, 30, 0.5);
+  --radius: 18px;
+  --rect-0: #f3cdbd;
+  --rect-1: #cfe3cf;
+  --rect-2: #d9d2ec;
+  --rect-3: #f2e2b0;
+  --rect-4: #c9dcef;
+  --rect-5: #f0cdd6;
+  --rect-6: #d7e6dc;
+  --rect-7: #eadbc8;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #171614;
+  --surface: #201e1b;
+  --surface-2: #292621;
+  --text: #f2ede4;
+  --muted: #a49c90;
+  --line: #35312b;
+  --line-strong: #4a443b;
+  --accent: #8fc3a9;
+  --accent-soft: #26352d;
+  --accent-text: #14201a;
+  --field: #24211d;
+  --grid-line: rgba(240, 232, 219, 0.12);
+  --rect-border: #e8e1d5;
+  --clue-text: #f6f1e8;
+  --danger: #e59a91;
+  --danger-soft: #3a2320;
+  --shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.8);
+  --rect-0: #6b4a3e;
+  --rect-1: #3f5a48;
+  --rect-2: #4c4766;
+  --rect-3: #6b5f38;
+  --rect-4: #3e556b;
+  --rect-5: #664250;
+  --rect-6: #465a4e;
+  --rect-7: #5c4c3b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #171614;
+    --surface: #201e1b;
+    --surface-2: #292621;
+    --text: #f2ede4;
+    --muted: #a49c90;
+    --line: #35312b;
+    --line-strong: #4a443b;
+    --accent: #8fc3a9;
+    --accent-soft: #26352d;
+    --accent-text: #14201a;
+    --field: #24211d;
+    --grid-line: rgba(240, 232, 219, 0.12);
+    --rect-border: #e8e1d5;
+  --clue-text: #f6f1e8;
+    --danger: #e59a91;
+    --danger-soft: #3a2320;
+    --shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.8);
+    --rect-0: #6b4a3e;
+    --rect-1: #3f5a48;
+    --rect-2: #4c4766;
+    --rect-3: #6b5f38;
+    --rect-4: #3e556b;
+    --rect-5: #664250;
+    --rect-6: #465a4e;
+    --rect-7: #5c4c3b;
+  }
+}
