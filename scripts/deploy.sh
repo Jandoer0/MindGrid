@@ -83,6 +83,8 @@ if [ "$DRY_RUN" = "1" ]; then
   remote "podman exec $CONTAINER wget -qO- http://127.0.0.1:8080/healthz"
   remote "curl -sk -o /dev/null -w '%{http_code}' --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/healthz"
   remote "podman inspect $CONTAINER --format '{{.ImageName}} {{index .Config.Labels \"org.opencontainers.image.version\"}}'"
+  remote "podman image inspect $IMAGE:$SHA --format '{{.Id}}'"
+  remote "podman inspect $CONTAINER --format '{{.Image}}'"
   exit 0
 fi
 
@@ -103,17 +105,42 @@ fi
 echo '== Выкат =='
 remote "podman pull -q '$IMAGE:latest'"
 remote "systemctl --user restart '$CONTAINER'"
-sleep 2
 remote "systemctl --user is-active '$CONTAINER'"
 
 echo '== Health-check =='
-remote "podman exec '$CONTAINER' wget -qO- http://127.0.0.1:8080/healthz"
-status="$(ssh "$REMOTE" "curl -sk -o /dev/null -w '%{http_code}' --resolve '$DOMAIN:443:127.0.0.1' 'https://$DOMAIN/healthz'")"
+health=0
+for _ in $(seq 1 15); do
+  if ssh "$REMOTE" "podman exec '$CONTAINER' wget -qO- http://127.0.0.1:8080/healthz" >/dev/null 2>&1; then
+    health=1
+    break
+  fi
+  sleep 2
+done
+if [ "$health" != "1" ]; then
+  echo 'Контейнер не ответил на /healthz' >&2
+  exit 1
+fi
+echo 'healthz: ok'
+
+status="000"
+for _ in $(seq 1 5); do
+  status="$(ssh "$REMOTE" "curl -sk -o /dev/null -w '%{http_code}' --resolve '$DOMAIN:443:127.0.0.1' 'https://$DOMAIN/healthz'")"
+  [ "$status" = "200" ] && break
+  sleep 2
+done
 if [ "$status" != "200" ]; then
   echo "Caddy вернул $status вместо 200" >&2
   exit 1
 fi
 echo "Caddy: $status"
+
+expected_id="$(ssh "$REMOTE" "podman image inspect '$IMAGE:$SHA' --format '{{.Id}}'")"
+running_id="$(ssh "$REMOTE" "podman inspect '$CONTAINER' --format '{{.Image}}'")"
+if [ -z "$expected_id" ] || [ "$expected_id" != "$running_id" ]; then
+  echo "Запущен не тот образ: ожидался $expected_id, работает $running_id" >&2
+  exit 1
+fi
+echo "Образ: $expected_id"
 
 remote "podman inspect '$CONTAINER' --format '{{.ImageName}} {{index .Config.Labels \"org.opencontainers.image.version\"}}'"
 echo '== Готово =='
