@@ -16,6 +16,8 @@ import { Board } from '../puzzles/battleship/ui/Board';
 import { BattleScore } from '../puzzles/battleship/ui/BattleScore';
 import type { Ship } from '../puzzles/battleship/engine/types';
 import { FleetPlacer } from '../puzzles/battleship/ui/FleetPlacer';
+import { FleetRemainder } from '../puzzles/battleship/ui/FleetRemainder';
+import { remainingSizes } from '../puzzles/battleship/engine/rules';
 import { battleshipScore } from '../puzzles/battleship/scoring';
 import { Icon } from '../components/Icons';
 
@@ -265,12 +267,16 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
             </p>
           </div>
 
-          <Board
-            label={`Поле соперника ${match.opponentNick}`}
-            shots={match.yourShots}
-            onCell={(x, y) => void shoot(x, y)}
-            disabled={!match.yourTurn || match.status === 'finished'}
-          />
+          <div className="bs-arena">
+            <FleetRemainder side="enemy" sizes={remainingSizes(match.yourShots)} />
+            <Board
+              label={`Поле соперника ${match.opponentNick}`}
+              shots={match.yourShots}
+              onCell={(x, y) => void shoot(x, y)}
+              disabled={!match.yourTurn || match.status === 'finished'}
+            />
+            <FleetRemainder side="own" sizes={remainingSizes(match.incomingShots)} />
+          </div>
 
           <div className="bs-bottom">
             <div className="bs-own">

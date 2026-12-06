@@ -336,6 +336,45 @@ button.bs-cell:not(:disabled):active {
   gap: 5px;
 }
 
+/* Поле в обрамлении остатка флотов: красные значки соперника слева, зелёные свои справа. */
+.bs-arena {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.bs-remainder {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  min-width: 13px;
+}
+
+.bs-remainder-ship {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.bs-remainder-cell {
+  width: 13px;
+  height: 7px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 62%, var(--field));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+.bs-remainder--enemy .bs-remainder-cell {
+  background: color-mix(in srgb, var(--danger) 62%, var(--field));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 34%, transparent);
+}
 .bs-bottom {
   display: flex;
   align-items: center;
@@ -562,6 +601,20 @@ button.bs-cell:not(:disabled):active {
 
 /* Невысокие экраны: сжимаем свой флот и отступы, чтобы бой помещался. */
 @media (max-height: 700px) {
+  .bs-remainder-cell {
+    width: 12px;
+    height: 6px;
+  }
+
+  .bs-remainder {
+    gap: 4px;
+  }
+
+  .bs-remainder-ship {
+    gap: 1px;
+    padding: 2px;
+  }
+
   .bs-own {
     width: min(100%, 17vh);
   }

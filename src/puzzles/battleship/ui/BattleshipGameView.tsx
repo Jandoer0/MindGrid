@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import type { GameViewProps } from '../../../core/types';
 import { battleshipEngine } from '../engine';
+import { remainingSizes } from '../engine/rules';
 import type { BattleshipHint, BattleshipState } from '../engine/types';
 import { Icon } from '../../../components/Icons';
 import { Board } from './Board';
 import { BattleScore } from './BattleScore';
 import { FleetPlacer } from './FleetPlacer';
+import { FleetRemainder } from './FleetRemainder';
 
 function readState(definition: unknown, state: unknown): BattleshipState | null {
   try {
@@ -54,6 +56,8 @@ export function BattleshipGameView({
   const yourTurn = parsed.phase === 'battle' && parsed.turn === 'player' && !disabled;
   const sunkByYou = parsed.playerShots.filter((shot) => shot.outcome === 'sunk').length;
   const lostShips = parsed.enemyShots.filter((shot) => shot.outcome === 'sunk').length;
+  const enemyLeft = remainingSizes(parsed.playerShots);
+  const ownLeft = remainingSizes(parsed.enemyShots);
   const hintCell = (hint as BattleshipHint | null) ?? null;
   const lost = parsed.phase === 'finished' && parsed.winner === 'enemy';
   const status =
@@ -74,13 +78,17 @@ export function BattleshipGameView({
         </p>
       </div>
 
-      <Board
-        label="Поле противника"
-        shots={parsed.playerShots}
-        hint={yourTurn ? hintCell : null}
-        onCell={(x, y) => onMove({ type: 'shot', x, y })}
-        disabled={!yourTurn}
-      />
+      <div className="bs-arena">
+        <FleetRemainder side="enemy" sizes={enemyLeft} />
+        <Board
+          label="Поле противника"
+          shots={parsed.playerShots}
+          hint={yourTurn ? hintCell : null}
+          onCell={(x, y) => onMove({ type: 'shot', x, y })}
+          disabled={!yourTurn}
+        />
+        <FleetRemainder side="own" sizes={ownLeft} />
+      </div>
 
       <div className="bs-bottom">
         <div className="bs-own">
