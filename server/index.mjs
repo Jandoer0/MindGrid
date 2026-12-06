@@ -30,8 +30,23 @@ function purgeInactiveProfiles() {
 purgeInactiveProfiles();
 setInterval(purgeInactiveProfiles, 6 * 60 * 60 * 1000).unref();
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+// Заголовок Host приходит от клиента и может быть любым: невалидный Host
+// не должен бросать исключение из обработчика запроса.
+function parseRequestUrl(req) {
+  const host = req.headers.host ?? 'localhost';
+  try {
+    return new URL(req.url ?? '/', `http://${host}`);
+  } catch {
+    return null;
+  }
+}
+
+async function handleRequest(req, res) {
+  const url = parseRequestUrl(req);
+  if (!url) {
+    sendJson(res, 400, { error: 'bad-host', message: 'Некорректный адрес запроса' });
+    return;
+  }
 
   if (url.pathname === '/healthz') {
     res.writeHead(200, {
@@ -61,7 +76,25 @@ const server = createServer(async (req, res) => {
   }
 
   serveStatic(req, res, url.pathname);
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    await handleRequest(req, res);
+  } catch (error) {
+    console.error('[request]', error);
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: 'internal', message: 'Внутренняя ошибка' });
+    } else {
+      res.destroy();
+    }
+  }
 });
+
+// Ошибка одного запроса не должна останавливать сервер: матчи и SSE живут
+// в этом же процессе.
+process.on('unhandledRejection', (reason) => console.error('[unhandledRejection]', reason));
+process.on('uncaughtException', (error) => console.error('[uncaughtException]', error));
 
 server.listen(port, host, () => {
   console.log(`MindGrid server: http://${host}:${port}, static: ${staticDir}`);

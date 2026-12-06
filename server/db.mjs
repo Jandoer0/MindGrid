@@ -115,10 +115,36 @@ export function createStore(db) {
     matchDeleteByToken: db.prepare(
       'DELETE FROM matches WHERE a_token = ? OR b_token = ?',
     ),
+    matchDelete: db.prepare('DELETE FROM matches WHERE id = ?'),
+    queuePrune: db.prepare('DELETE FROM queue WHERE game = ? AND joined_at < ?'),
   };
+
+  // node:sqlite синхронный: BEGIN/COMMIT достаточно, вложенные вызовы
+  // выполняются в уже открытой транзакции.
+  let depth = 0;
+  function transaction(run) {
+    if (depth > 0) return run();
+    db.exec('BEGIN IMMEDIATE');
+    depth += 1;
+    try {
+      const result = run();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Транзакция уже откатилась вместе с ошибкой.
+      }
+      throw error;
+    } finally {
+      depth -= 1;
+    }
+  }
 
   return {
     db,
+    transaction,
     getProfile(token) {
       return statements.profileGet.get(token);
     },
@@ -133,10 +159,12 @@ export function createStore(db) {
       statements.profileRenick.run(nick, token);
     },
     deleteProfile(token) {
-      statements.profileDelete.run(token);
-      statements.resultDeleteByToken.run(token);
-      statements.matchDeleteByToken.run(token, token);
-      statements.queueDrop.run(token);
+      transaction(() => {
+        statements.profileDelete.run(token);
+        statements.resultDeleteByToken.run(token);
+        statements.matchDeleteByToken.run(token, token);
+        statements.queueDrop.run(token);
+      });
     },
     expiredProfiles(before) {
       return statements.profileExpired.all(before).map((row) => row.token);
@@ -174,13 +202,16 @@ export function createStore(db) {
       const row = statements.rankOf.get(game, game, token);
       return Number(row?.rank ?? 0);
     },
-    enqueue(token, game, now) {
-      statements.queueInsert.run(token, game, now);
-      const opponent = statements.queueFind.get(game, token);
-      if (!opponent) return null;
-      statements.queueDrop.run(opponent.token);
-      statements.queueDelete.run(token, game);
-      return opponent.token;
+    enqueue(token, game, now, queueTtlMs = 60_000) {
+      return transaction(() => {
+        statements.queuePrune.run(game, now - queueTtlMs);
+        statements.queueInsert.run(token, game, now);
+        const opponent = statements.queueFind.get(game, token);
+        if (!opponent) return null;
+        statements.queueDrop.run(opponent.token);
+        statements.queueDelete.run(token, game);
+        return opponent.token;
+      });
     },
     dequeue(token, game) {
       statements.queueDelete.run(token, game);
@@ -224,6 +255,9 @@ export function createStore(db) {
     activeMatch(game, token) {
       const row = statements.matchActive.get(game, token, token);
       return row ? this.getMatch(row.id) : undefined;
+    },
+    deleteMatch(id) {
+      statements.matchDelete.run(id);
     },
   };
 }

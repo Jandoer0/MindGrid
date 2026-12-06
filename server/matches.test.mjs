@@ -130,6 +130,66 @@ test('партия завершается потоплением всего фл
   assert.equal(loserView.sunkYourShips.length, 10);
 });
 
+test('невалидный флот отклоняется как HttpError 400', (t) => {
+  const { dir, store, matches } = setup();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  matches.enqueue(A);
+  const { matchId } = matches.enqueue(B);
+
+  assert.throws(
+    () => matches.submitFleet(matchId, A, []),
+    (error) => error.status === 400 && error.code === 'bad-fleet',
+  );
+  // После отказа матч остаётся в расстановке и ждёт корректный флот.
+  assert.equal(store.getMatch(matchId).status, 'placing');
+  const view = matches.submitFleet(matchId, A, FLEET_A);
+  assert.equal(view.yourFleet.length, 10);
+});
+
+test('выход из идущего матча завершает его поражением', (t) => {
+  const { dir, store, matches } = setup();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  matches.enqueue(A);
+  const { matchId } = matches.enqueue(B);
+  matches.submitFleet(matchId, A, FLEET_A);
+  matches.submitFleet(matchId, B, FLEET_B);
+
+  matches.leave(matchId, B);
+  const finished = store.getMatch(matchId);
+  assert.equal(finished.status, 'finished');
+  assert.equal(finished.state.winner, 'a');
+  assert.equal(matchView(finished, A).youWon, true);
+  assert.equal(matchView(finished, B).youWon, false);
+  assert.deepEqual(matches.leave(matchId, B), { ok: true });
+});
+
+test('выход во время расстановки удаляет матч', (t) => {
+  const { dir, store, matches } = setup();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  matches.enqueue(A);
+  const { matchId } = matches.enqueue(B);
+
+  matches.leave(matchId, A);
+  assert.equal(store.getMatch(matchId), undefined);
+  assert.equal(matches.active(A), null);
+});
+
+test('протухшая расстановка отменяется, а не висит вечно', (t) => {
+  const { dir, store, matches } = setup();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  matches.enqueue(A);
+  const { matchId } = matches.enqueue(B);
+
+  store.db
+    .prepare('UPDATE matches SET updated_at = ? WHERE id = ?')
+    .run(Date.now() - 10 * 60_000, matchId);
+
+  const view = matches.active(A);
+  assert.equal(view?.status, 'finished');
+  assert.equal(view?.cancelled, true);
+  assert.equal(matches.active(A), null);
+});
+
 function expectRejects(fn, pattern) {
   let error;
   try {

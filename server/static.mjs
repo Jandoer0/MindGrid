@@ -35,10 +35,24 @@ const BASE_HEADERS = {
   'X-Frame-Options': 'DENY',
 };
 
-function cacheControl(pathname) {
-  if (pathname.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
-  if (pathname.startsWith('/icons/')) return 'public, max-age=604800';
+// Ограниченный кеш сжатых файлов: сборка меняет mtime, поэтому ключ включает его.
+const GZIP_CACHE_LIMIT = 32;
+const gzipCache = new Map();
+
+function cacheControl(relative, isIndex) {
+  if (isIndex) return 'no-cache';
+  if (relative.startsWith('assets/')) return 'public, max-age=31536000, immutable';
+  if (relative.startsWith('icons/')) return 'public, max-age=604800';
   return 'no-cache';
+}
+
+function fileInfo(path) {
+  try {
+    const stats = statSync(path);
+    return stats.isFile() ? { size: stats.size, mtimeMs: stats.mtimeMs } : null;
+  } catch {
+    return null;
+  }
 }
 
 function resolveFile(root, pathname) {
@@ -51,16 +65,21 @@ function resolveFile(root, pathname) {
   const relative = normalize(decoded).replace(/^[/\\]+/, '');
   const target = resolve(join(root, relative));
   if (target !== root && !target.startsWith(root + sep)) return null;
-  return target;
+  return { target, relative: relative.split(sep).join('/') };
 }
 
-function fileSize(path) {
-  try {
-    const stats = statSync(path);
-    return stats.isFile() ? stats.size : null;
-  } catch {
-    return null;
+function compress(file, info) {
+  const cached = gzipCache.get(file);
+  if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+    return cached.body;
   }
+  const body = gzipSync(readFileSync(file), { level: 6 });
+  if (gzipCache.size >= GZIP_CACHE_LIMIT) {
+    const oldest = gzipCache.keys().next().value;
+    if (oldest !== undefined) gzipCache.delete(oldest);
+  }
+  gzipCache.set(file, { mtimeMs: info.mtimeMs, size: info.size, body });
+  return body;
 }
 
 export function createStaticHandler(rootDir) {
@@ -68,35 +87,51 @@ export function createStaticHandler(rootDir) {
   const indexFile = join(root, 'index.html');
 
   return function serveStatic(req, res, pathname) {
-    const candidate = resolveFile(root, pathname === '/' ? '/index.html' : pathname);
-    let file = candidate && fileSize(candidate) !== null ? candidate : null;
+    const resolved = resolveFile(root, pathname === '/' ? '/index.html' : pathname);
+    const resolvedInfo = resolved ? fileInfo(resolved.target) : null;
+    let file = resolved && resolvedInfo ? resolved : null;
+    let info = resolvedInfo;
+    let isIndex = pathname === '/' || pathname === '/index.html';
 
     // Адреса вида /<token>/stats — клиентские маршруты: отдаём index.html.
     if (!file) {
       const wantsHtml =
-        (req.headers.accept ?? '').includes('text/html') || req.method === 'HEAD';
-      if (extname(pathname) === '' && wantsHtml && fileSize(indexFile) !== null) {
-        file = indexFile;
+        req.method === 'GET' && (req.headers.accept ?? '').includes('text/html');
+      const indexInfo = fileInfo(indexFile);
+      if (extname(pathname) === '' && wantsHtml && indexInfo) {
+        file = { target: indexFile, relative: 'index.html' };
+        info = indexInfo;
+        isIndex = true;
       }
     }
 
-    if (!file) {
-      res.writeHead(404, { ...BASE_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+    if (!file || !info) {
+      res.writeHead(404, {
+        ...BASE_HEADERS,
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
       res.end('Not found\n');
       return;
     }
 
-    const extension = extname(file);
-    const size = fileSize(file) ?? 0;
+    const extension = extname(file.target);
     const headers = {
       ...BASE_HEADERS,
       'Content-Type': TYPES[extension] ?? 'application/octet-stream',
-      'Cache-Control': cacheControl(pathname),
+      'Cache-Control': cacheControl(file.relative, isIndex),
     };
 
     const acceptsGzip = (req.headers['accept-encoding'] ?? '').includes('gzip');
-    if (acceptsGzip && COMPRESSIBLE.has(extension) && size > 1024 && size < 2_000_000) {
-      const compressed = gzipSync(readFileSync(file), { level: 6 });
+    if (acceptsGzip && COMPRESSIBLE.has(extension) && info.size > 1024 && info.size < 2_000_000) {
+      let compressed;
+      try {
+        compressed = compress(file.target, info);
+      } catch {
+        res.writeHead(500, { ...BASE_HEADERS, 'Cache-Control': 'no-store' });
+        res.end('Internal error\n');
+        return;
+      }
       headers['Content-Encoding'] = 'gzip';
       headers['Content-Length'] = compressed.length;
       headers['Vary'] = 'Accept-Encoding';
@@ -105,12 +140,23 @@ export function createStaticHandler(rootDir) {
       return;
     }
 
-    headers['Content-Length'] = size;
+    headers['Content-Length'] = info.size;
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();
       return;
     }
-    createReadStream(file).pipe(res);
+    const stream = createReadStream(file.target);
+    // Файл мог исчезнуть между stat и чтением: без обработчика ошибка
+    // потока роняла бы весь процесс.
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.writeHead(500, { ...BASE_HEADERS, 'Cache-Control': 'no-store' });
+        res.end('Internal error\n');
+        return;
+      }
+      res.destroy();
+    });
+    stream.pipe(res);
   };
 }

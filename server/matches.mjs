@@ -11,6 +11,11 @@ import { HttpError } from './http.mjs';
 
 export const NETWORK_GAME = 'battleship';
 
+// Ожидание в очереди и расстановка не должны длиться вечно: иначе
+// «призрак» из закрытой вкладки навсегда забирает соперника в мёртвый матч.
+const QUEUE_TTL_MS = 60_000;
+export const PLACING_TTL_MS = 5 * 60_000;
+
 const SEATS = ['a', 'b'];
 
 function otherSeat(seat) {
@@ -65,7 +70,17 @@ export function matchView(match, token) {
     sunkYourShips: fleet ? sunkShips(fleet, incoming) : [],
     winner: state.winner,
     youWon: state.winner === seat,
+    cancelled: state.cancelled === true,
   };
+}
+
+function expirePlacing(match) {
+  if (match.status !== 'placing') return false;
+  if (Date.now() - Number(match.updatedAt) < PLACING_TTL_MS) return false;
+  match.status = 'finished';
+  match.state.cancelled = true;
+  match.state.turn = null;
+  return true;
 }
 
 export function createMatchService(store) {
@@ -93,25 +108,34 @@ export function createMatchService(store) {
     get(matchId) {
       const match = store.getMatch(matchId);
       if (!match) throw new HttpError(404, 'Матч не найден', 'no-match');
+      if (expirePlacing(match)) store.updateMatch(match);
       return match;
     },
 
     enqueue(token, game = NETWORK_GAME) {
       const profile = store.getProfile(token);
       if (!profile) throw new HttpError(404, 'Профиль не найден', 'no-profile');
-      const opponentToken = store.enqueue(token, game, Date.now());
-      if (!opponentToken) return { status: 'waiting' };
-      const opponent = store.getProfile(opponentToken);
-      if (!opponent) return { status: 'waiting' };
-      const match = store.createMatch({
-        id: randomUUID(),
-        game,
-        status: 'placing',
-        aToken: opponentToken,
-        bToken: token,
-        state: emptyState(opponent, profile),
-        now: Date.now(),
+      const now = Date.now();
+      // Соперник и матч создаются в одной транзакции: иначе можно остаться
+      // в очереди без матча или наоборот снять соперника в никуда.
+      const match = store.transaction(() => {
+        const opponentToken = store.enqueue(token, game, now, QUEUE_TTL_MS);
+        if (!opponentToken) return null;
+        const opponent = store.getProfile(opponentToken);
+        if (!opponent) {
+          throw new HttpError(409, 'Соперник вышел из очереди', 'queue-stale');
+        }
+        return store.createMatch({
+          id: randomUUID(),
+          game,
+          status: 'placing',
+          aToken: opponentToken,
+          bToken: token,
+          state: emptyState(opponent, profile),
+          now,
+        });
       });
+      if (!match) return { status: 'waiting' };
       notify(match.id);
       return { status: 'matched', matchId: match.id };
     },
@@ -123,7 +147,30 @@ export function createMatchService(store) {
 
     active(token, game = NETWORK_GAME) {
       const match = store.activeMatch(game, token);
-      return match ? matchView(match, token) : null;
+      if (!match) return null;
+      if (expirePlacing(match)) {
+        store.updateMatch(match);
+        return matchView(match, token);
+      }
+      return matchView(match, token);
+    },
+
+    /** Выход из матча: расстановка — отмена, идущая партия — поражение. */
+    leave(matchId, token) {
+      const match = service.get(matchId);
+      const seat = requireSeat(match, token);
+      if (match.status === 'finished') return { ok: true };
+      if (match.status === 'placing') {
+        store.deleteMatch(matchId);
+        notify(matchId);
+        return { ok: true };
+      }
+      match.status = 'finished';
+      match.state.winner = otherSeat(seat);
+      match.state.turn = null;
+      store.updateMatch(match);
+      notify(matchId);
+      return { ok: true };
     },
 
     submitFleet(matchId, token, rawFleet) {
@@ -132,7 +179,16 @@ export function createMatchService(store) {
       if (match.status !== 'placing') {
         throw new HttpError(409, 'Расстановка уже завершена', 'not-placing');
       }
-      const fleet = parseFleet(rawFleet);
+      let fleet;
+      try {
+        fleet = parseFleet(rawFleet);
+      } catch (error) {
+        throw new HttpError(
+          400,
+          error instanceof Error ? error.message : 'Неверный флот',
+          'bad-fleet',
+        );
+      }
       match.state.fleets[seat] = fleet;
       const bothReady = SEATS.every((side) => match.state.fleets[side]);
       if (bothReady) {

@@ -30,6 +30,21 @@ function parseIntInRange(value, min, max) {
 }
 
 export function createApiHandler({ store, matches }) {
+  // Один матч — немного живых подписок: лишние соединения не должны
+  // бесконечно занимать память и интервалы.
+  const SSE_LIMIT = 4;
+  const streams = new Map();
+
+  function openStream(matchId) {
+    const count = streams.get(matchId) ?? 0;
+    if (count >= SSE_LIMIT) return null;
+    streams.set(matchId, count + 1);
+    return () => {
+      const left = (streams.get(matchId) ?? 1) - 1;
+      if (left <= 0) streams.delete(matchId);
+      else streams.set(matchId, left);
+    };
+  }
   function ensureProfile(token) {
     const now = Date.now();
     const profile = store.getProfile(token);
@@ -46,7 +61,8 @@ export function createApiHandler({ store, matches }) {
   function leaderboard(url) {
     const game = url.searchParams.get('game') ?? 'battleship';
     if (!GAMES.has(game)) throw new HttpError(400, 'Неизвестная игра', 'bad-game');
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 20), 1), 100);
+    const rawLimit = Number.parseInt(String(url.searchParams.get('limit') ?? ''), 10);
+    const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 20;
     return { game, rows: store.leaderboard(game, limit) };
   }
 
@@ -90,6 +106,10 @@ export function createApiHandler({ store, matches }) {
   async function streamMatch(req, res, matchId, token) {
     const match = matches.get(matchId);
     matchView(match, token);
+    const release = openStream(matchId);
+    if (!release) {
+      throw new HttpError(429, 'Слишком много подписок на матч', 'too-many-streams');
+    }
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -109,11 +129,19 @@ export function createApiHandler({ store, matches }) {
     };
     push();
     const unsubscribe = matches.subscribe(matchId, push);
-    const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 20_000);
+    const heartbeat = setInterval(() => {
+      if (res.writableEnded) return;
+      try {
+        res.write(': keep-alive\n\n');
+      } catch {
+        // Соединение закрылось между тиками — отписка сработает по close.
+      }
+    }, 20_000);
     heartbeat.unref?.();
     req.on('close', () => {
       clearInterval(heartbeat);
       unsubscribe();
+      release();
     });
   }
 
@@ -176,6 +204,14 @@ export function createApiHandler({ store, matches }) {
         const token = requireToken(body.token);
         ensureProfile(token);
         sendJson(res, 200, matches.fire(matchId, token, body.x, body.y));
+        return true;
+      }
+
+      if (matchId && segments[3] === 'leave' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const token = requireToken(body.token);
+        ensureProfile(token);
+        sendJson(res, 200, matches.leave(matchId, token));
         return true;
       }
 
