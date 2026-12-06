@@ -3,9 +3,19 @@ import { useProfile } from '../app/profile';
 import { daysUntilExpiry, NICK_MAX_LENGTH } from '../core/identity';
 import { formatDate } from '../app/format';
 import { Icon } from '../components/Icons';
+import { GameTabs } from '../components/GameTabs';
+import { PersonalStats } from '../components/PersonalStats';
+import { registry } from '../puzzles/registry';
 
 export function ProfileScreen() {
   const { profile, link, updateNick, startFresh } = useProfile();
+  const games = registry.list().map((runtime) => ({
+    type: runtime.meta.puzzleType,
+    title: runtime.meta.title,
+    difficulties: runtime.meta.difficulties,
+  }));
+  const [active, setActive] = useState(games[0]?.type ?? '');
+  const current = games.find((game) => game.type === active) ?? games[0];
   const [nick, setNick] = useState(profile.nick);
   const [nickError, setNickError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -109,6 +119,27 @@ export function ProfileScreen() {
           Профиль создан {formatDate(profile.createdAt)}. Ссылка сохраняется на устройстве
           вместе с приложением.
         </p>
+      </section>
+
+      <section className="settings-group">
+        <h2>Моя статистика</h2>
+        <p className="settings-text">
+          Партии на этом устройстве по каждой игре. Общий зачёт — в разделе «Статистика».
+        </p>
+        <GameTabs
+          games={games}
+          active={current?.type ?? ''}
+          onChange={setActive}
+          label="Игра для личной статистики"
+        />
+        {current ? (
+          <PersonalStats
+            key={current.type}
+            puzzleType={current.type}
+            title={current.title}
+            difficulties={current.difficulties}
+          />
+        ) : null}
       </section>
 
       <section className="settings-group">

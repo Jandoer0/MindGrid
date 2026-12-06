@@ -696,6 +696,43 @@
   margin-top: 3px;
 }
 
+/* Переключатель игр: общий зачёт в «Статистике», личные партии в «Профиле». */
+.game-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.game-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.game-tab:hover:not(.is-active) {
+  color: var(--text);
+}
+
+.game-tab.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
 .stats-summary {
   display: grid;
   grid-template-columns: 1fr 1fr;
