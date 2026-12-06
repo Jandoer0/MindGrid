@@ -77,8 +77,9 @@ test('матчмейкинг сводит двух игроков и прове�
   assert.equal(miss.yourTurn, false);
 
   // Попадание оставляет ход, но ту же клетку обстрелять дважды нельзя.
-  const targetFleet = parseFleet(turnSeat === 'a' ? FLEET_B : FLEET_A);
-  const [hitX, hitY] = shipCells(targetFleet[0])[0];
+  // Второй игрок стреляет по флоту первого, поэтому цель — противоположная.
+  const waitingTarget = parseFleet(turnSeat === 'a' ? FLEET_A : FLEET_B);
+  const [hitX, hitY] = shipCells(waitingTarget[0])[0];
   const hit = matches.fire(matchId, waitingToken, hitX, hitY);
   assert.equal(hit.yourShots.at(-1).outcome, 'hit');
   assert.equal(hit.yourTurn, true);
