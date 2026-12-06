@@ -62,8 +62,10 @@ export function App() {
   // undefined — профиль ещё не запрашивали; null — запрашивали адрес без токена.
   const loadedToken = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    // Отметка ставится только после успешной загрузки: StrictMode в разработке
+    // монтирует эффект дважды, и преждевременная отметка оставила бы профиль пустым.
     if (loadedToken.current === entry.token) return undefined;
-    loadedToken.current = entry.token;
+    const requested = entry.token;
     let alive = true;
     resolveProfile(entry.token)
       .then(async (resolved) => {
@@ -73,7 +75,10 @@ export function App() {
         const synced = await reconcileProfile(resolved.profile).catch(
           () => resolved.profile,
         );
-        if (alive) setProfile(synced);
+        if (alive) {
+          loadedToken.current = requested;
+          setProfile(synced);
+        }
       })
       .catch(() => {
         if (alive) setProfileError('Не удалось открыть профиль в этом браузере.');
@@ -245,7 +250,7 @@ export function App() {
         <main className={`app-main${route.name === 'play' ? ' app-main--game' : ''}`}>
           {content}
         </main>
-        {route.name !== 'play' && route.name !== 'online' ? (
+        {profileValue && route.name !== 'play' && route.name !== 'online' ? (
           <BottomNav route={route} onNavigate={go} />
         ) : null}
 

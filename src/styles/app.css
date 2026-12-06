@@ -673,6 +673,8 @@
 }
 
 .stats-group-head {
+  flex-wrap: wrap;
+  row-gap: 2px;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -681,11 +683,13 @@
 }
 
 .stats-group-head h2 {
+  flex: 1 1 auto;
   font-size: 17px;
   font-weight: 700;
 }
 
 .stats-group-head span {
+  white-space: nowrap;
   color: var(--muted);
   font-size: 12px;
 }
