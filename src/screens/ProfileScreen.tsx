@@ -1,0 +1,148 @@
+import { useState, type FormEvent } from 'react';
+import { useProfile } from '../app/profile';
+import { daysUntilExpiry, NICK_MAX_LENGTH } from '../core/identity';
+import { formatDate } from '../app/format';
+import { Icon } from '../components/Icons';
+
+export function ProfileScreen() {
+  const { profile, link, updateNick, startFresh } = useProfile();
+  const [nick, setNick] = useState(profile.nick);
+  const [nickError, setNickError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [confirmFresh, setConfirmFresh] = useState(false);
+
+  const submitNick = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaved(false);
+    const error = await updateNick(nick);
+    setNickError(error);
+    if (!error) {
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 2400);
+    }
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2400);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const daysLeft = daysUntilExpiry(profile.lastSeenAt);
+
+  return (
+    <div className="screen profile">
+      <header className="screen-header">
+        <h1>Профиль</h1>
+        <p>Один пользователь — одна ссылка</p>
+      </header>
+
+      <section className="settings-group">
+        <h2>Ник</h2>
+        <form className="field" onSubmit={(event) => void submitNick(event)}>
+          <label className="field-label" htmlFor="nick">
+            Как вас показывать в рейтинге
+          </label>
+          <div className="field-row">
+            <input
+              id="nick"
+              className="text-input"
+              value={nick}
+              onChange={(event) => {
+                setNick(event.target.value);
+                setNickError(null);
+              }}
+              maxLength={NICK_MAX_LENGTH}
+              autoComplete="nickname"
+              spellCheck={false}
+            />
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={nick.trim() === profile.nick}
+            >
+              Сохранить
+            </button>
+          </div>
+          {nickError ? (
+            <p className="field-hint field-hint--error" role="alert">
+              {nickError}
+            </p>
+          ) : saved ? (
+            <p className="field-hint field-hint--ok" role="status">
+              Ник сохранён
+            </p>
+          ) : (
+            <p className="field-hint">2–20 символов. Виден другим игрокам в рейтинге.</p>
+          )}
+        </form>
+      </section>
+
+      <section className="settings-group">
+        <h2>Ссылка пользователя</h2>
+        <p className="settings-text">
+          Адрес с этим кодом и есть ваш аккаунт. Откройте его на другом устройстве —
+          попадёте в свой профиль со статистикой и рейтингом.
+        </p>
+        <div className="link-box">
+          <span className="link-value">{link}</span>
+          <button
+            type="button"
+            className="button button--small button--ghost"
+            onClick={() => void copyLink()}
+          >
+            {copied ? <Icon name="check" size={16} /> : null}
+            {copied ? 'Скопировано' : 'Копировать'}
+          </button>
+        </div>
+        <p className="field-hint">
+          Профиль создан {formatDate(profile.createdAt)}. Ссылка сохраняется на устройстве
+          вместе с приложением.
+        </p>
+      </section>
+
+      <section className="settings-group">
+        <h2>Хранение</h2>
+        <p className="settings-text">
+          Если не заходить {daysLeft > 0 ? `${daysLeft} дн.` : 'дольше 90 дней'}, аккаунт
+          удалится целиком: партии, статистика и место в рейтинге. Отсчёт идёт от последнего
+          визита, сейчас это {formatDate(profile.lastSeenAt)}.
+        </p>
+        {confirmFresh ? (
+          <div className="replace-confirm" role="alertdialog" aria-label="Новый профиль">
+            <p>Текущий профиль и вся его статистика на этом устройстве будут удалены.</p>
+            <div className="replace-actions">
+              <button
+                type="button"
+                className="button button--small button--primary"
+                onClick={() => void startFresh()}
+              >
+                Начать с чистого профиля
+              </button>
+              <button
+                type="button"
+                className="button button--small button--ghost"
+                onClick={() => setConfirmFresh(false)}
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="button button--ghost button--wide"
+            onClick={() => setConfirmFresh(true)}
+          >
+            Новый профиль
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}

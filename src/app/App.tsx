@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import type { Difficulty } from '../core/types';
 import { createSession } from './createSession';
-import { readRoute, routeHash, type Route } from './routing';
+import { pathFor, pushPath, readLocation, type ParsedLocation, type Route } from './routing';
+import { ProfileContext, type ProfileContextValue } from './profile';
 import { BottomNav } from '../components/BottomNav';
 import { CatalogScreen } from '../screens/CatalogScreen';
 import { GameScreen } from '../screens/GameScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { registry } from '../puzzles/registry';
@@ -16,9 +18,20 @@ import {
   type AppSettings,
   type ThemePreference,
 } from '../storage/settings';
+import {
+  renameProfile,
+  resolveProfile,
+  startFreshProfile,
+  touchProfile,
+  type StoredProfile,
+} from '../storage/profiles';
 
 export function App() {
-  const [route, setRoute] = useState<Route>(() => readRoute(window.location.hash));
+  const [entry, setEntry] = useState<ParsedLocation>(() =>
+    readLocation(window.location.pathname),
+  );
+  const [profile, setProfile] = useState<StoredProfile | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
@@ -36,10 +49,34 @@ export function App() {
     },
   });
 
+  // Профиль из адреса, сохранённый ранее или новый.
   useEffect(() => {
-    const onHashChange = () => setRoute(readRoute(window.location.hash));
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    if (profile && profile.token === entry.token) return;
+    let cancelled = false;
+    resolveProfile(entry.token)
+      .then((resolved) => {
+        if (!cancelled) setProfile(resolved.profile);
+      })
+      .catch(() => {
+        if (!cancelled) setProfileError('Не удалось открыть профиль в этом браузере.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.token, profile]);
+
+  // Токен в адресе приводится к активному профилю (первый запуск, ротация).
+  useEffect(() => {
+    if (!profile || entry.token === profile.token) return;
+    const next: ParsedLocation = { token: profile.token, route: entry.route };
+    pushPath(pathFor(profile.token, entry.route), true);
+    setEntry(next);
+  }, [profile, entry]);
+
+  useEffect(() => {
+    const onPopState = () => setEntry(readLocation(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
@@ -69,11 +106,32 @@ export function App() {
     meta?.setAttribute('content', effectiveDark ? '#171614' : '#f7f4ef');
   }, [effectiveDark]);
 
-  const go = useCallback((next: Route) => {
-    const hash = routeHash(next);
-    if (window.location.hash === hash) setRoute(next);
-    else window.location.hash = hash;
-  }, []);
+  // Отметка визита: по ней работает ротация неактивных профилей.
+  useEffect(() => {
+    if (!profile) return;
+    const markSeen = () => {
+      if (document.visibilityState !== 'visible') return;
+      touchProfile(profile)
+        .then(setProfile)
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(markSeen, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', markSeen);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', markSeen);
+    };
+  }, [profile]);
+
+  const route = entry.route;
+  const go = useCallback(
+    (next: Route) => {
+      if (!profile) return;
+      pushPath(pathFor(profile.token, next));
+      setEntry({ token: profile.token, route: next });
+    },
+    [profile],
+  );
 
   const handleCreate = useCallback(
     async (puzzleType: string, difficulty: Difficulty) => {
@@ -88,81 +146,122 @@ export function App() {
     saveSettings({ theme }).catch(() => undefined);
   }, []);
 
+  const startFresh = useCallback(async () => {
+    const fresh = await startFreshProfile();
+    setProfile(fresh);
+    setEntry({ token: fresh.token, route: { name: 'profile' } });
+    pushPath(pathFor(fresh.token, { name: 'profile' }), true);
+  }, []);
+
+  const profileValue = useMemo<ProfileContextValue | null>(() => {
+    if (!profile) return null;
+    return {
+      profile,
+      link: `${window.location.origin}/${profile.token}`,
+      updateNick: async (nick: string) => {
+        try {
+          setProfile(await renameProfile(profile, nick));
+          return null;
+        } catch {
+          return 'Ник: 2–20 символов, буквы, цифры, пробел, точка, дефис, подчёркивание.';
+        }
+      },
+      startFresh,
+    };
+  }, [profile, startFresh]);
+
   let content: ReactNode;
-  switch (route.name) {
-    case 'play':
-      content = (
-        <GameScreen
-          key={route.sessionId}
-          sessionId={route.sessionId}
-          onExit={() => go({ name: 'catalog' })}
-          onCreate={handleCreate}
-        />
-      );
-      break;
-    case 'stats':
-      content = <StatsScreen />;
-      break;
-    case 'settings':
-      content = (
-        <SettingsScreen settings={settings} onChange={changeTheme} />
-      );
-      break;
-    default:
-      content = (
-        <CatalogScreen
-          registry={registry}
-          onCreate={handleCreate}
-          onContinue={(sessionId) => go({ name: 'play', sessionId })}
-        />
-      );
+  if (!profile || !profileValue) {
+    content = (
+      <div className="screen screen--center" aria-live="polite">
+        {profileError ? (
+          <p className="notice notice--error" role="alert">
+            {profileError}
+          </p>
+        ) : (
+          <p className="muted">Открываем профиль…</p>
+        )}
+      </div>
+    );
+  } else {
+    switch (route.name) {
+      case 'play':
+        content = (
+          <GameScreen
+            key={route.sessionId}
+            sessionId={route.sessionId}
+            onExit={() => go({ name: 'catalog' })}
+            onCreate={handleCreate}
+          />
+        );
+        break;
+      case 'stats':
+        content = <StatsScreen />;
+        break;
+      case 'settings':
+        content = <SettingsScreen settings={settings} onChange={changeTheme} />;
+        break;
+      case 'profile':
+        content = <ProfileScreen />;
+        break;
+      default:
+        content = (
+          <CatalogScreen
+            registry={registry}
+            onCreate={handleCreate}
+            onContinue={(sessionId) => go({ name: 'play', sessionId })}
+          />
+        );
+    }
   }
 
   return (
-    <div className="app-shell">
-      <main className={`app-main${route.name === 'play' ? ' app-main--game' : ''}`}>{content}</main>
-      {route.name !== 'play' ? (
-        <BottomNav route={route} onNavigate={go} />
-      ) : null}
+    <ProfileContext.Provider value={profileValue}>
+      <div className="app-shell">
+        <main className={`app-main${route.name === 'play' ? ' app-main--game' : ''}`}>
+          {content}
+        </main>
+        {route.name !== 'play' ? <BottomNav route={route} onNavigate={go} /> : null}
 
-      {needRefresh ? (
-        <div className="toast toast--update" role="status">
-          <span>Доступна новая версия. Текущая партия сохранена.</span>
-          <div className="toast-actions">
+        {needRefresh ? (
+          <div className="toast toast--update" role="status">
+            <span>Доступна новая версия. Текущая партия сохранена.</span>
+            <div className="toast-actions">
+              <button
+                type="button"
+                className="button button--small button--primary"
+                onClick={() => void updateServiceWorker(true)}
+              >
+                Обновить
+              </button>
+              <button
+                type="button"
+                className="button button--small button--ghost"
+                onClick={() => setNeedRefresh(false)}
+              >
+                Позже
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {offlineReady || swOfflineReady ? (
+          <div className="toast" role="status">
+            <span>Приложение готово работать без сети.</span>
             <button
               type="button"
-              className="button button--small button--primary"
-              onClick={() => void updateServiceWorker(true)}
+              className="icon-button"
+              aria-label="Закрыть уведомление"
+              onClick={() => {
+                setOfflineReady(false);
+                setSwOfflineReady(false);
+              }}
             >
-              Обновить
-            </button>
-            <button
-              type="button"
-              className="button button--small button--ghost"
-              onClick={() => setNeedRefresh(false)}
-            >
-              Позже
+              ✕
             </button>
           </div>
-        </div>
-      ) : null}
-
-      {offlineReady || swOfflineReady ? (
-        <div className="toast" role="status">
-          <span>Приложение готово работать без сети.</span>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Закрыть уведомление"
-            onClick={() => {
-              setOfflineReady(false);
-              setSwOfflineReady(false);
-            }}
-          >
-            ✕
-          </button>
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+    </ProfileContext.Provider>
   );
 }

@@ -9,6 +9,7 @@ interface BottomNavProps {
 const TABS: { route: Route; label: string; icon: IconName }[] = [
   { route: { name: 'catalog' }, label: 'Игры', icon: 'grid' },
   { route: { name: 'stats' }, label: 'Статистика', icon: 'chart' },
+  { route: { name: 'profile' }, label: 'Профиль', icon: 'user' },
   { route: { name: 'settings' }, label: 'Настройки', icon: 'settings' },
 ];
 

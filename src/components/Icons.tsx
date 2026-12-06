@@ -14,7 +14,8 @@ export type IconName =
   | 'settings'
   | 'play'
   | 'close'
-  | 'check';
+  | 'check'
+  | 'user';
 
 const PATHS: Record<IconName, string> = {
   back: 'M15 18l-6-6 6-6',
@@ -29,6 +30,7 @@ const PATHS: Record<IconName, string> = {
   play: 'M8 5v14l11-7z',
   close: 'M6 6l12 12M18 6L6 18',
   check: 'M4 12l5 5L20 6',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
 };
 
 export function Icon({ name, size = 20 }: IconProps) {

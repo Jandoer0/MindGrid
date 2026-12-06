@@ -1,5 +1,5 @@
 const DB_NAME = 'mindgrid';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -21,6 +21,9 @@ export function openDatabase(): Promise<IDBDatabase> {
         sessions.createIndex('updatedAt', 'updatedAt');
         db.createObjectStore('stats', { keyPath: 'id' });
         db.createObjectStore('settings', { keyPath: 'key' });
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore('profiles', { keyPath: 'token' });
       }
       // Не удаляем неизвестные хранилища: сохранения чужих версий должны выжить.
     };
