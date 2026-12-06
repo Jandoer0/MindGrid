@@ -12,7 +12,7 @@ test('приложение работает без сети после перв�
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Shikaku' })).toBeVisible();
+  await expect(page.locator('#game-shikaku')).toBeVisible();
 
   await context.setOffline(false);
 });
@@ -27,7 +27,6 @@ test('сохранённая партия открывается офлайн', 
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('.shikaku-board')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Shikaku' })).toBeVisible();
 
   await context.setOffline(false);
 });

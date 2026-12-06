@@ -4,6 +4,7 @@ import { DIFFICULTY_LABELS } from '../core/difficulty';
 import { listStats, type StoredStat } from '../storage/sessions';
 import { formatDate, formatDuration } from '../app/format';
 import { pluralRu } from '../app/plural';
+import { Leaderboard } from '../components/Leaderboard';
 
 export function StatsScreen() {
   const [stats, setStats] = useState<StoredStat[] | null>(null);
@@ -30,8 +31,16 @@ export function StatsScreen() {
     <div className="screen stats">
       <header className="screen-header">
         <h1>Статистика</h1>
-        <p>Только завершённые партии в этом браузере</p>
+        <p>Партии на этом устройстве и общий зачёт</p>
       </header>
+
+      {registry.list().map((runtime) => (
+        <Leaderboard
+          key={runtime.meta.puzzleType}
+          game={runtime.meta.puzzleType}
+          title={runtime.meta.title}
+        />
+      ))}
 
       {error ? (
         <p className="notice notice--error" role="alert">

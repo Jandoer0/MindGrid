@@ -1,6 +1,8 @@
 import type { GenerateParams, PuzzleMeta } from '../core/types';
 import { generateShikaku } from './shikaku/engine';
 import { shikakuMeta } from './shikaku/meta';
+import { generateBattleship } from './battleship/engine';
+import { battleshipMeta } from './battleship/meta';
 
 /**
  * Модули, доступные фоновому воркеру. Здесь нет UI и React:
@@ -15,6 +17,10 @@ export const workerModules: readonly WorkerPuzzleModule[] = [
   {
     meta: shikakuMeta,
     generate: (params) => generateShikaku(params),
+  },
+  {
+    meta: battleshipMeta,
+    generate: (params) => generateBattleship(params),
   },
 ];
 

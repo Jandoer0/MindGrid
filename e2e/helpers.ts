@@ -51,7 +51,11 @@ export interface StartedGame {
 
 export async function startEasyGame(page: Page): Promise<StartedGame> {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Лёгкая' }).click();
+  await page
+    .locator('.game-card')
+    .filter({ hasText: 'Shikaku' })
+    .getByRole('button', { name: 'Лёгкая' })
+    .click();
   await page.locator('.shikaku-board').waitFor();
   const session = await readCurrentSession(page);
   const definition = parseDefinition(session.definition);

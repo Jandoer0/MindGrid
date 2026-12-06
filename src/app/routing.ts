@@ -5,6 +5,7 @@ export type Route =
   | { readonly name: 'stats' }
   | { readonly name: 'settings' }
   | { readonly name: 'profile' }
+  | { readonly name: 'online' }
   | { readonly name: 'play'; readonly sessionId: string };
 
 export interface ParsedLocation {
@@ -28,6 +29,8 @@ export function readLocation(pathname: string): ParsedLocation {
         return { token, route: { name: 'settings' } };
       case 'profile':
         return { token, route: { name: 'profile' } };
+      case 'online':
+        return { token, route: { name: 'online' } };
       default:
         return { token, route: { name: 'catalog' } };
     }
@@ -47,6 +50,8 @@ export function pathFor(token: string, route: Route): string {
       return `${base}/settings`;
     case 'profile':
       return `${base}/profile`;
+    case 'online':
+      return `${base}/online`;
     case 'play':
       return `${base}/play/${encodeURIComponent(route.sessionId)}`;
     default:

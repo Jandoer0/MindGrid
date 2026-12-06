@@ -19,7 +19,7 @@ test('каталог не ходит во внешнюю сеть и отдаё�
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Shikaku' })).toBeVisible();
+  await expect(page.locator('#game-shikaku')).toBeVisible();
 
   const manifest = await page.request.get('/manifest.webmanifest');
   expect(manifest.status()).toBe(200);
@@ -52,7 +52,9 @@ test('партия сохраняется, завершается и попад�
 
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
   await page.getByRole('button', { name: 'Статистика' }).click();
-  await expect(page.getByRole('heading', { name: 'Shikaku' })).toBeVisible();
+  await expect(
+    page.locator('.stats-group').filter({ hasText: 'Общий зачёт · Shikaku' }),
+  ).toBeVisible();
   await expect(page.getByText('1 партия').first()).toBeVisible();
 });
 
@@ -90,7 +92,11 @@ test('замена незавершённой партии требует под
   await page.getByRole('button', { name: 'В каталог' }).click();
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Средняя' }).click();
+  await page
+    .locator('.game-card')
+    .filter({ hasText: 'Shikaku' })
+    .getByRole('button', { name: 'Средняя' })
+    .click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toContainText('будет удалена');
   await confirm.getByRole('button', { name: 'Начать заново' }).click();

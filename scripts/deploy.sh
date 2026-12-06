@@ -58,6 +58,7 @@ if [ "${SKIP_CHECKS:-0}" != "1" ]; then
   run npm run lint
   run npm run typecheck
   run npm run test
+  run npm run test:server
   run npm run build
 fi
 
@@ -81,6 +82,7 @@ if [ "$DRY_RUN" = "1" ]; then
   remote systemctl --user restart "$CONTAINER"
   remote "systemctl --user is-active $CONTAINER"
   remote "podman exec $CONTAINER wget -qO- http://127.0.0.1:8080/healthz"
+  remote "podman exec $CONTAINER wget -qO- 'http://127.0.0.1:8080/api/leaderboard?game=battleship'"
   remote "curl -sk -o /dev/null -w '%{http_code}' --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/healthz"
   remote "podman inspect $CONTAINER --format '{{.ImageName}} {{index .Config.Labels \"org.opencontainers.image.version\"}}'"
   remote "podman image inspect $IMAGE:$SHA --format '{{.Id}}'"
@@ -121,6 +123,20 @@ if [ "$health" != "1" ]; then
   exit 1
 fi
 echo 'healthz: ok'
+
+api_ready=0
+for _ in $(seq 1 15); do
+  if ssh "$REMOTE" "podman exec '$CONTAINER' wget -qO- 'http://127.0.0.1:8080/api/leaderboard?game=battleship'" >/dev/null 2>&1; then
+    api_ready=1
+    break
+  fi
+  sleep 2
+done
+if [ "$api_ready" != "1" ]; then
+  echo 'API не ответил на /api/leaderboard' >&2
+  exit 1
+fi
+echo 'api: ok'
 
 status="000"
 for _ in $(seq 1 5); do

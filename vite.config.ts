@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'MindGrid — логические головоломки',
         short_name: 'MindGrid',
-        description: 'Коллекция логических головоломок. Первая — Shikaku.',
+        description: 'Логические головоломки и морской бой: офлайн-игра, профиль по ссылке, общий рейтинг.',
         lang: 'ru',
         id: '/',
         start_url: '/',
@@ -43,6 +43,9 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:8787' },
+  },
   worker: { format: 'es' },
   build: {
     target: 'es2022',

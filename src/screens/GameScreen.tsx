@@ -11,6 +11,9 @@ import {
 } from '../storage/sessions';
 import { formatDuration } from '../app/format';
 import { useGameSession, type LoadedSession } from '../app/useGameSession';
+import { useProfile } from '../app/profile';
+import { reportCompletion } from '../app/sync';
+import { solveScore } from '../core/scoring';
 import { Icon } from '../components/Icons';
 
 interface GameScreenProps {
@@ -129,6 +132,7 @@ interface SessionViewProps {
 
 function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProps) {
   const game = useGameSession(session, runtime);
+  const { profile } = useProfile();
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const recorded = useRef(false);
@@ -139,9 +143,28 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
     recorded.current = true;
     const elapsed = Math.max(1, game.getElapsedMs());
     recordCompletion(session.puzzleType, session.difficulty, elapsed)
+      .then(() => {
+        reportCompletion({
+          token: profile.token,
+          game: session.puzzleType,
+          difficulty: session.difficulty,
+          score:
+            runtime.score?.(game.current, elapsed) ??
+            solveScore(session.difficulty, elapsed),
+          durationMs: elapsed,
+        });
+      })
       .catch(() => undefined)
       .finally(() => game.acknowledgeWin());
-  }, [game.justWon, game.getElapsedMs, game.acknowledgeWin, session]);
+  }, [
+    game.justWon,
+    game.getElapsedMs,
+    game.acknowledgeWin,
+    game.current,
+    runtime,
+    session,
+    profile.token,
+  ]);
 
   useEffect(() => {
     if (!game.message) return;
@@ -162,6 +185,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
   };
 
   const solved = game.status === 'won';
+  const tools = runtime.meta.tools ?? {};
 
   return (
     <div className="screen game-screen">
@@ -186,6 +210,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           disabled={solved}
           onMove={game.applyMove}
           onInvalidMove={game.invalidMove}
+          onNewGame={() => void startNew()}
         />
         {solved ? (
           <div
@@ -198,8 +223,10 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
               <span className="win-badge" aria-hidden="true">
                 <Icon name="check" size={26} />
               </span>
-              <h2 id="win-title">Поле собрано</h2>
-              <p className="win-subtitle">Все прямоугольники на своих местах.</p>
+              <h2 id="win-title">{runtime.meta.winTitle ?? 'Поле собрано'}</h2>
+              <p className="win-subtitle">
+                {runtime.meta.winSubtitle ?? 'Все прямоугольники на своих местах.'}
+              </p>
               <dl className="win-stats">
                 <div>
                   <dt>Время</dt>
@@ -239,43 +266,53 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
       </p>
 
       <div className="game-toolbar" role="toolbar" aria-label="Действия в игре">
-        <button
-          type="button"
-          className="tool-button"
-          onClick={game.requestHint}
-          disabled={solved}
-        >
-          <Icon name="hint" />
-          <span>Подсказка</span>
-        </button>
-        <button
-          type="button"
-          className="tool-button"
-          onClick={game.undo}
-          disabled={!game.canUndo}
-        >
-          <Icon name="undo" />
-          <span>Отменить</span>
-        </button>
-        <button
-          type="button"
-          className="tool-button"
-          onClick={game.redo}
-          disabled={!game.canRedo}
-        >
-          <Icon name="redo" />
-          <span>Повторить</span>
-        </button>
-        <button type="button" className="tool-button" onClick={game.reset} disabled={solved}>
-          <Icon name="clear" />
-          <span>Очистить</span>
-        </button>
+        {tools.hint !== false ? (
+          <button
+            type="button"
+            className="tool-button"
+            onClick={game.requestHint}
+            disabled={solved}
+          >
+            <Icon name="hint" />
+            <span>Подсказка</span>
+          </button>
+        ) : null}
+        {tools.undo !== false ? (
+          <button
+            type="button"
+            className="tool-button"
+            onClick={game.undo}
+            disabled={!game.canUndo}
+          >
+            <Icon name="undo" />
+            <span>Отменить</span>
+          </button>
+        ) : null}
+        {tools.redo !== false ? (
+          <button
+            type="button"
+            className="tool-button"
+            onClick={game.redo}
+            disabled={!game.canRedo}
+          >
+            <Icon name="redo" />
+            <span>Повторить</span>
+          </button>
+        ) : null}
+        {tools.reset !== false ? (
+          <button type="button" className="tool-button" onClick={game.reset} disabled={solved}>
+            <Icon name="clear" />
+            <span>Очистить</span>
+          </button>
+        ) : null}
       </div>
 
-      <p className="game-hintline">
-        Ведите по клеткам, чтобы выделить прямоугольник. Касание готового прямоугольника
-        удаляет его.
-      </p>
+      {runtime.meta.hintLine !== null ? (
+        <p className="game-hintline">
+          {runtime.meta.hintLine ??
+            'Ведите по клеткам, чтобы выделить прямоугольник. Касание готового прямоугольника удаляет его.'}
+        </p>
+      ) : null}
     </div>
   );
 }

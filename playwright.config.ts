@@ -16,10 +16,11 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
   },
   webServer: {
+    // Проверяем тот же сервер, что и в контейнере: статика + API + SQLite.
     command:
-      'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: true,
-    timeout: 180_000,
+      'rm -rf .data-e2e && npm run build && PORT=4173 HOST=127.0.0.1 DATA_DIR=.data-e2e STATIC_DIR=dist node server/index.mjs',
+    url: 'http://127.0.0.1:4173/healthz',
+    reuseExistingServer: !process.env['CI'],
+    timeout: 240_000,
   },
 });

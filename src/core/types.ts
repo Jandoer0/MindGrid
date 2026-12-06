@@ -2,6 +2,13 @@ import type { ComponentType } from 'react';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
+export interface PuzzleTools {
+  readonly hint?: boolean;
+  readonly undo?: boolean;
+  readonly redo?: boolean;
+  readonly reset?: boolean;
+}
+
 export interface PuzzleMeta {
   readonly puzzleType: string;
   readonly formatVersion: number;
@@ -9,6 +16,16 @@ export interface PuzzleMeta {
   readonly description: string;
   readonly difficulties: readonly Difficulty[];
   readonly rules?: readonly string[];
+  /** Какие кнопки общей панели нужны игре. По умолчанию — все. */
+  readonly tools?: PuzzleTools;
+  /** Подсказка под полем; null убирает строку. */
+  readonly hintLine?: string | null;
+  readonly winTitle?: string;
+  readonly winSubtitle?: string;
+  /** Короткая подпись под названием в каталоге. */
+  readonly tagline?: string;
+  /** Есть сетевая игра с другими пользователями. */
+  readonly online?: boolean;
 }
 
 /**
@@ -53,6 +70,8 @@ export interface GameViewProps {
   readonly disabled: boolean;
   readonly onMove: (move: unknown) => void;
   readonly onInvalidMove?: (message: string) => void;
+  /** Новая партия того же типа и сложности; нужна играм с собственным финалом. */
+  readonly onNewGame?: () => void;
 }
 
 /**
@@ -70,6 +89,8 @@ export interface PuzzleRuntime {
   getHint(state: unknown): unknown | null;
   matchesDefinition(state: unknown, definition: unknown): boolean;
   generate(params: GenerateParams): unknown;
+  /** Очки за партию; без переопределения используется общее правило. */
+  score?(state: unknown, elapsedMs: number): number;
   readonly GameView: ComponentType<GameViewProps>;
   readonly Preview?: ComponentType;
 }

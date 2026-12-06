@@ -1,13 +1,22 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import type { Difficulty } from '../core/types';
 import { createSession } from './createSession';
 import { pathFor, pushPath, readLocation, type ParsedLocation, type Route } from './routing';
 import { ProfileContext, type ProfileContextValue } from './profile';
+import { reconcileProfile, syncNick } from './sync';
 import { BottomNav } from '../components/BottomNav';
 import { CatalogScreen } from '../screens/CatalogScreen';
 import { GameScreen } from '../screens/GameScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { MultiplayerScreen } from '../screens/MultiplayerScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { registry } from '../puzzles/registry';
@@ -50,20 +59,29 @@ export function App() {
   });
 
   // Профиль из адреса, сохранённый ранее или новый.
+  // undefined — профиль ещё не запрашивали; null — запрашивали адрес без токена.
+  const loadedToken = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (profile && profile.token === entry.token) return;
-    let cancelled = false;
+    if (loadedToken.current === entry.token) return undefined;
+    loadedToken.current = entry.token;
+    let alive = true;
     resolveProfile(entry.token)
-      .then((resolved) => {
-        if (!cancelled) setProfile(resolved.profile);
+      .then(async (resolved) => {
+        if (!alive) return;
+        setProfile(resolved.profile);
+        // Сверка с сервером не должна отменяться из-за смены состояния профиля.
+        const synced = await reconcileProfile(resolved.profile).catch(
+          () => resolved.profile,
+        );
+        if (alive) setProfile(synced);
       })
       .catch(() => {
-        if (!cancelled) setProfileError('Не удалось открыть профиль в этом браузере.');
+        if (alive) setProfileError('Не удалось открыть профиль в этом браузере.');
       });
     return () => {
-      cancelled = true;
+      alive = false;
     };
-  }, [entry.token, profile]);
+  }, [entry.token]);
 
   // Токен в адресе приводится к активному профилю (первый запуск, ротация).
   useEffect(() => {
@@ -160,7 +178,9 @@ export function App() {
       link: `${window.location.origin}/${profile.token}`,
       updateNick: async (nick: string) => {
         try {
-          setProfile(await renameProfile(profile, nick));
+          const renamed = await renameProfile(profile, nick);
+          setProfile(renamed);
+          syncNick(renamed.token, renamed.nick);
           return null;
         } catch {
           return 'Ник: 2–20 символов, буквы, цифры, пробел, точка, дефис, подчёркивание.';
@@ -204,12 +224,16 @@ export function App() {
       case 'profile':
         content = <ProfileScreen />;
         break;
+      case 'online':
+        content = <MultiplayerScreen onExit={() => go({ name: 'catalog' })} />;
+        break;
       default:
         content = (
           <CatalogScreen
             registry={registry}
             onCreate={handleCreate}
             onContinue={(sessionId) => go({ name: 'play', sessionId })}
+            onPlayOnline={() => go({ name: 'online' })}
           />
         );
     }
@@ -221,7 +245,9 @@ export function App() {
         <main className={`app-main${route.name === 'play' ? ' app-main--game' : ''}`}>
           {content}
         </main>
-        {route.name !== 'play' ? <BottomNav route={route} onNavigate={go} /> : null}
+        {route.name !== 'play' && route.name !== 'online' ? (
+          <BottomNav route={route} onNavigate={go} />
+        ) : null}
 
         {needRefresh ? (
           <div className="toast toast--update" role="status">

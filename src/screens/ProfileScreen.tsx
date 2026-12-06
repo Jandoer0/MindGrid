@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useProfile } from '../app/profile';
 import { daysUntilExpiry, NICK_MAX_LENGTH } from '../core/identity';
 import { formatDate } from '../app/format';
@@ -11,6 +11,11 @@ export function ProfileScreen() {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmFresh, setConfirmFresh] = useState(false);
+
+  // Ник мог прийти с сервера при сверке профиля.
+  useEffect(() => {
+    setNick(profile.nick);
+  }, [profile.nick]);
 
   const submitNick = async (event: FormEvent) => {
     event.preventDefault();

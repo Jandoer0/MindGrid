@@ -15,6 +15,7 @@ interface CatalogScreenProps {
   readonly registry: PuzzleRegistry;
   readonly onCreate: (puzzleType: string, difficulty: Difficulty) => Promise<void>;
   readonly onContinue: (sessionId: string) => void;
+  readonly onPlayOnline: () => void;
 }
 
 interface Generating {
@@ -22,7 +23,12 @@ interface Generating {
   readonly difficulty: Difficulty;
 }
 
-export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenProps) {
+export function CatalogScreen({
+  registry,
+  onCreate,
+  onContinue,
+  onPlayOnline,
+}: CatalogScreenProps) {
   const [sessions, setSessions] = useState<StoredSession[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [generating, setGenerating] = useState<Generating | null>(null);
@@ -119,7 +125,9 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
             <div className="game-card-head">
               <div>
                 <h2 id={`game-${runtime.meta.puzzleType}`}>{runtime.meta.title}</h2>
-                <p className="game-card-subtitle">Логика · заполнение поля</p>
+                <p className="game-card-subtitle">
+                  {runtime.meta.tagline ?? 'Логика · заполнение поля'}
+                </p>
               </div>
               <span className="game-card-badge">
                 {`${runtime.meta.difficulties.length} ${pluralRu(
@@ -181,6 +189,17 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
               </div>
             </div>
 
+            {runtime.meta.online ? (
+              <button
+                type="button"
+                className="button button--ghost button--wide"
+                onClick={onPlayOnline}
+              >
+                Против игрока
+                <span className="button-meta">онлайн</span>
+              </button>
+            ) : null}
+
             {confirming?.puzzleType === runtime.meta.puzzleType ? (
               <div
                 className="replace-confirm"
@@ -235,7 +254,8 @@ export function CatalogScreen({ registry, onCreate, onContinue }: CatalogScreenP
       ) : null}
 
       <p className="catalog-footnote">
-        Прогресс хранится только в этом браузере и работает без сети.
+        Партии хранятся в этом браузере и играются без сети. Ник, рейтинг и матчи
+        с другими игроками — по вашей ссылке из профиля.
       </p>
     </div>
   );
