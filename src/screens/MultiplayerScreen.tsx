@@ -7,6 +7,7 @@ import {
   fetchActiveMatch,
   fetchMatch,
   fireShot,
+  leaveMatch,
   leaveQueue,
   submitFleet,
   subscribeMatch,
@@ -16,8 +17,11 @@ import { Board } from '../puzzles/battleship/ui/Board';
 import { BattleScore } from '../puzzles/battleship/ui/BattleScore';
 import type { Ship } from '../puzzles/battleship/engine/types';
 import { FleetPlacer } from '../puzzles/battleship/ui/FleetPlacer';
-import { FleetRemainder } from '../puzzles/battleship/ui/FleetRemainder';
-import { remainingSizes } from '../puzzles/battleship/engine/rules';
+import {
+  BattleArena,
+  remainingEnemyShips,
+  remainingOwnShips,
+} from '../puzzles/battleship/ui/BattleArena';
 import { battleshipScore } from '../puzzles/battleship/scoring';
 import { Icon } from '../components/Icons';
 
@@ -33,6 +37,9 @@ type Stage =
   | { readonly kind: 'error'; readonly message: string };
 
 const SEARCH_POLL_MS = 2500;
+// Повторная постановка в очередь, если первый запрос не дошёл.
+const QUEUE_RETRY_TICKS = 4;
+const SEARCH_TIMEOUT_MS = 120_000;
 
 export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
   const { profile } = useProfile();
@@ -41,8 +48,14 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [waited, setWaited] = useState(0);
   const reported = useRef<string | null>(null);
+  // Ответы сети могут прийти не по порядку: старую версию матча не применяем.
+  const applied = useRef<{ id: string; version: number } | null>(null);
+  const shooting = useRef(false);
 
   const applyView = useCallback((view: MatchView) => {
+    const previous = applied.current;
+    if (previous && previous.id === view.id && view.version < previous.version) return;
+    applied.current = { id: view.id, version: view.version };
     setStage({ kind: 'match', view });
   }, []);
 
@@ -50,6 +63,7 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
     async (matchId: string) => {
       try {
         applyView(await fetchMatch(matchId, profile.token));
+        setNotice(null);
       } catch {
         setNotice('Не удалось обновить матч. Проверьте связь.');
       }
@@ -96,18 +110,38 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
             void refresh(result.matchId);
           }
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!cancelled) setNotice('Не удалось встать в очередь. Проверьте связь.');
+        });
     };
     queue();
-    const poller = window.setInterval(() => void poll(), SEARCH_POLL_MS);
+    let ticks = 0;
+    const poller = window.setInterval(() => {
+      ticks += 1;
+      void poll();
+      // Сервер мог потерять очередь (рестарт, ротация профиля) — повторяем
+      // постановку, пока соперник не найден.
+      if (ticks % QUEUE_RETRY_TICKS === 0) queue();
+    }, SEARCH_POLL_MS);
+    const timeout = window.setTimeout(() => {
+      if (cancelled) return;
+      cancelled = true;
+      setStage({ kind: 'idle' });
+      setNotice('Соперник не нашёлся. Попробуйте поиск ещё раз.');
+      void leaveQueue(profile.token).catch(() => undefined);
+    }, SEARCH_TIMEOUT_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       window.clearInterval(poller);
+      window.clearTimeout(timeout);
     };
   }, [stage.kind, profile.token, refresh]);
 
   const match = stage.kind === 'match' ? stage.view : null;
+  const sunkByYou = match
+    ? match.yourShots.filter((shot) => shot.outcome === 'sunk').length
+    : 0;
 
   // Живые обновления и подстраховка запросом.
   const matchId = match?.id ?? null;
@@ -123,22 +157,23 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
   }, [matchId, matchStatus, profile.token, applyView, refresh]);
 
   // Очки за завершённый сетевой матч начисляются один раз.
+  // Отменённый матч (соперник не расставился) результатом не считается.
   useEffect(() => {
-    if (!match || match.status !== 'finished' || reported.current === match.id) return;
+    if (!match || match.status !== 'finished' || match.cancelled) return;
+    if (reported.current === match.id) return;
     reported.current = match.id;
-    const sunk = match.yourShots.filter((shot) => shot.outcome === 'sunk').length;
     reportCompletion({
       token: profile.token,
       game: 'battleship',
       difficulty: 'medium',
       score: battleshipScore({
         won: match.youWon,
-        sunkShips: sunk,
+        sunkShips: sunkByYou,
         shots: match.yourShots.length,
       }),
       durationMs: 0,
     });
-  }, [match, profile.token]);
+  }, [match, profile.token, sunkByYou]);
 
   const startSearch = async () => {
     setNotice(null);
@@ -166,12 +201,30 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
 
   const shoot = async (x: number, y: number) => {
     if (!match || !match.yourTurn || match.status !== 'playing') return;
+    if (shooting.current) return;
+    shooting.current = true;
     setNotice(null);
     try {
       applyView(await fireShot(match.id, profile.token, x, y));
     } catch (error) {
       setNotice(errorMessage(error));
       void refresh(match.id);
+    } finally {
+      shooting.current = false;
+    }
+  };
+
+  const surrender = async () => {
+    if (!match || match.status === 'finished') return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await leaveMatch(match.id, profile.token);
+      applyView(await fetchMatch(match.id, profile.token));
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -242,6 +295,14 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
             busy={busy}
             onReady={(ships) => void placeFleet(ships)}
           />
+          <button
+            type="button"
+            className="button button--small button--ghost button--wide"
+            onClick={() => void surrender()}
+            disabled={busy}
+          >
+            Отменить матч
+          </button>
         </>
       ) : null}
 
@@ -249,8 +310,8 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
         <div className="bs-battle">
           <div className="bs-top">
             <BattleScore
-              enemy={10 - match.yourShots.filter((shot) => shot.outcome === 'sunk').length}
-              own={10 - match.sunkYourShips.length}
+              enemy={remainingEnemyShips(match.yourShots)}
+              own={remainingOwnShips(match.incomingShots)}
             />
             <p
               className="bs-status"
@@ -258,25 +319,34 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
               data-turn={match.yourTurn ? 'you' : 'enemy'}
             >
               {match.status === 'finished'
-                ? match.youWon
-                  ? 'Победа'
-                  : 'Поражение'
+                ? match.cancelled
+                  ? 'Матч отменён'
+                  : match.youWon
+                    ? 'Победа'
+                    : 'Поражение'
                 : match.yourTurn
                   ? 'Ваш ход'
                   : 'Ход противника'}
             </p>
+            {match.status !== 'finished' ? (
+              <button
+                type="button"
+                className="button button--small button--ghost"
+                onClick={() => void surrender()}
+                disabled={busy}
+              >
+                Сдаться
+              </button>
+            ) : null}
           </div>
 
-          <div className="bs-arena">
-            <FleetRemainder side="enemy" sizes={remainingSizes(match.yourShots)} />
-            <Board
-              label={`Поле соперника ${match.opponentNick}`}
-              shots={match.yourShots}
-              onCell={(x, y) => void shoot(x, y)}
-              disabled={!match.yourTurn || match.status === 'finished'}
-            />
-            <FleetRemainder side="own" sizes={remainingSizes(match.incomingShots)} />
-          </div>
+          <BattleArena
+            label={`Поле соперника ${match.opponentNick}`}
+            yourShots={match.yourShots}
+            incomingShots={match.incomingShots}
+            onCell={(x, y) => void shoot(x, y)}
+            disabled={!match.yourTurn || match.status === 'finished'}
+          />
 
           <div className="bs-bottom">
             <div className="bs-own">
@@ -293,11 +363,11 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
 
           {match.status === 'finished' ? (
             <div className="online-card">
-              <h2>{match.youWon ? 'Победа' : 'Поражение'}</h2>
+              <h2>{match.cancelled ? 'Матч отменён' : match.youWon ? 'Победа' : 'Поражение'}</h2>
               <p className="muted">
-                Потоплено кораблей: {match.yourShots.filter((shot) => shot.outcome === 'sunk').length}
-                {' · '}
-                выстрелов: {match.yourShots.length}
+                {match.cancelled
+                  ? 'Соперник не завершил расстановку. Результат не записан.'
+                  : `Потоплено кораблей: ${sunkByYou} · выстрелов: ${match.yourShots.length}`}
               </p>
               <div className="win-actions">
                 <button

@@ -147,6 +147,8 @@ export interface MatchView {
   readonly sunkYourShips: readonly (ShipSpec & { cells: readonly (readonly [number, number])[] })[];
   readonly winner: 'a' | 'b' | null;
   readonly youWon: boolean;
+  /** Матч отменён: соперник не завершил расстановку вовремя. */
+  readonly cancelled?: boolean;
 }
 
 export function enqueueMatch(token: string): Promise<{
@@ -184,6 +186,13 @@ export function submitFleet(
   });
 }
 
+export function leaveMatch(matchId: string, token: string): Promise<{ ok: boolean }> {
+  return request(`/match/${matchId}/leave`, {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+}
+
 export function fireShot(
   matchId: string,
   token: string,
@@ -205,12 +214,22 @@ export function subscribeMatch(
   const source = new EventSource(
     `${BASE}/match/${matchId}/events?token=${encodeURIComponent(token)}`,
   );
+  // EventSource сам переподключается, но при постоянной ошибке (403/404/429)
+  // это превращается в бесконечный поток запросов — закрываем после серии.
+  let failures = 0;
+  source.addEventListener('open', () => {
+    failures = 0;
+  });
   source.addEventListener('state', (event) => {
     try {
       onView(JSON.parse((event as MessageEvent<string>).data) as MatchView);
     } catch {
       // Повреждённое событие игнорируем: придёт следующее.
     }
+  });
+  source.addEventListener('error', () => {
+    failures += 1;
+    if (failures >= 5) source.close();
   });
   return () => source.close();
 }

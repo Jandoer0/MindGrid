@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   canRedo,
   canUndo,
@@ -8,12 +8,18 @@ import {
   undoHistory,
   type History,
 } from '../core/history';
-import { PuzzleHintTimeoutError, type MoveOutcome, type PuzzleRuntime } from '../core/types';
+import {
+  PuzzleHintTimeoutError,
+  type MoveOutcome,
+  type PuzzleOutcome,
+  type PuzzleRuntime,
+} from '../core/types';
 import {
   SESSION_STORAGE_VERSION,
   saveSession,
   type StoredSession,
 } from '../storage/sessions';
+import { requestHint as requestHintInWorker } from '../workers/dispatcher';
 import { useActiveTimer } from './useActiveTimer';
 
 export interface LoadedSession {
@@ -23,17 +29,19 @@ export interface LoadedSession {
   readonly seed: number | null;
   readonly startedAt: number;
   readonly elapsedMs: number;
-  readonly status: 'playing' | 'won';
+  readonly status: PuzzleOutcome;
+  readonly resultRecorded?: boolean;
   readonly definition: unknown;
   readonly history: History<unknown>;
 }
 
 interface SessionState {
   readonly history: History<unknown>;
-  readonly status: 'playing' | 'won';
+  readonly status: PuzzleOutcome;
   readonly message: string | null;
   readonly hint: unknown | null;
-  readonly justWon: boolean;
+  readonly justFinished: boolean;
+  readonly resultRecorded: boolean;
 }
 
 type Action =
@@ -44,7 +52,8 @@ type Action =
   | { readonly type: 'hint'; readonly hint: unknown | null }
   | { readonly type: 'invalid'; readonly message: string }
   | { readonly type: 'dismiss' }
-  | { readonly type: 'acknowledge-win' };
+  | { readonly type: 'acknowledge-finish' }
+  | { readonly type: 'result-recorded' };
 
 function createReducer(runtime: PuzzleRuntime, initialState: unknown) {
   return function reducer(state: SessionState, action: Action): SessionState {
@@ -60,18 +69,19 @@ function createReducer(runtime: PuzzleRuntime, initialState: unknown) {
         if (!outcome.ok) {
           return { ...state, message: 'Такой ход невозможен' };
         }
-        let solved = false;
+        let nextStatus: PuzzleOutcome = 'playing';
         try {
-          solved = runtime.isSolved(outcome.state);
+          nextStatus = runtime.outcome(outcome.state);
         } catch {
-          solved = false;
+          nextStatus = 'playing';
         }
         return {
           history: pushHistory(state.history, outcome.state),
-          status: solved ? 'won' : 'playing',
+          status: nextStatus,
           message: null,
           hint: null,
-          justWon: solved,
+          justFinished: nextStatus !== 'playing',
+          resultRecorded: false,
         };
       }
       case 'undo':
@@ -104,8 +114,10 @@ function createReducer(runtime: PuzzleRuntime, initialState: unknown) {
         return { ...state, message: action.message };
       case 'dismiss':
         return { ...state, message: null };
-      case 'acknowledge-win':
-        return state.justWon ? { ...state, justWon: false } : state;
+      case 'acknowledge-finish':
+        return state.justFinished ? { ...state, justFinished: false } : state;
+      case 'result-recorded':
+        return state.resultRecorded ? state : { ...state, resultRecorded: true };
       default:
         return state;
     }
@@ -117,16 +129,17 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
     () => session.history.entries[session.history.index] ?? session.history.entries[0],
     [session],
   );
-  const solvedOnLoad = useMemo(() => {
-    if (session.status === 'won') return false;
+  // Сохранённый исход авторитетен; для ещё идущих партий исход проверяется
+  // заново, чтобы старые сохранения без статуса не теряли завершение.
+  const loadedOutcome = useMemo<PuzzleOutcome>(() => {
+    if (session.status !== 'playing') return session.status;
     try {
-      return runtime.isSolved(initialState);
+      return runtime.outcome(initialState);
     } catch {
-      return false;
+      return 'playing';
     }
   }, [runtime, session.status, initialState]);
-  const initialStatus: 'playing' | 'won' =
-    session.status === 'won' || solvedOnLoad ? 'won' : 'playing';
+  const initialStatus: PuzzleOutcome = loadedOutcome;
   const reducer = useMemo(
     () => createReducer(runtime, initialState),
     [runtime, initialState],
@@ -136,7 +149,8 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
     status: initialStatus,
     message: null,
     hint: null,
-    justWon: solvedOnLoad,
+    justFinished: false,
+    resultRecorded: session.resultRecorded === true,
   });
 
   const timer = useActiveTimer(session.elapsedMs, state.status === 'playing');
@@ -161,6 +175,7 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
       startedAt: session.startedAt,
       elapsedMs: timerRef.current.getElapsed(),
       status: latest.status,
+      ...(latest.resultRecorded ? { resultRecorded: true } : {}),
       updatedAt: Date.now(),
     };
   }, [runtime, session]);
@@ -199,30 +214,49 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
   const redo = useCallback(() => dispatch({ type: 'redo' }), []);
   const reset = useCallback(() => dispatch({ type: 'reset' }), []);
   const dismissMessage = useCallback(() => dispatch({ type: 'dismiss' }), []);
-  const acknowledgeWin = useCallback(() => dispatch({ type: 'acknowledge-win' }), []);
+  const acknowledgeFinish = useCallback(() => dispatch({ type: 'acknowledge-finish' }), []);
+  const markResultRecorded = useCallback(() => dispatch({ type: 'result-recorded' }), []);
 
+  const hintPendingRef = useRef(false);
+  const [hintPending, setHintPending] = useState(false);
+
+  // Поиск подсказки идёт в воркере: на сложном поле он блокировал бы анимацию
+  // и обработку жестов.
   const requestHint = useCallback(() => {
-    if (stateRef.current.status !== 'playing') return;
-    try {
-      const hint = runtime.getHint(currentState(stateRef.current.history));
-      dispatch({ type: 'hint', hint });
-      if (!hint) {
+    if (stateRef.current.status !== 'playing' || hintPendingRef.current) return;
+    const current = currentState(stateRef.current.history);
+    hintPendingRef.current = true;
+    setHintPending(true);
+    requestHintInWorker(
+      session.puzzleType,
+      session.definition,
+      runtime.serializeState(current),
+      () => runtime.getHint(current),
+    )
+      .then((hint) => {
+        dispatch({ type: 'hint', hint: hint ?? null });
+        if (!hint) {
+          dispatch({
+            type: 'invalid',
+            message: 'Подсказка не нашлась: возможно, разбиение зашло в тупик. Отмените ход.',
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        dispatch({ type: 'hint', hint: null });
         dispatch({
           type: 'invalid',
-          message: 'Подсказка не нашлась: возможно, разбиение зашло в тупик. Отмените ход.',
+          message:
+            error instanceof PuzzleHintTimeoutError
+              ? 'Подсказка считается слишком долго. Попробуйте ещё раз.'
+              : 'Подсказка считается слишком долго. Попробуйте ещё раз.',
         });
-      }
-    } catch (error) {
-      dispatch({ type: 'hint', hint: null });
-      dispatch({
-        type: 'invalid',
-        message:
-          error instanceof PuzzleHintTimeoutError
-            ? 'Подсказка считается слишком долго. Попробуйте ещё раз.'
-            : 'Не удалось получить подсказку.',
+      })
+      .finally(() => {
+        hintPendingRef.current = false;
+        setHintPending(false);
       });
-    }
-  }, [runtime]);
+  }, [runtime, session.puzzleType, session.definition]);
 
   const invalidMove = useCallback(
     (message: string) => dispatch({ type: 'invalid', message }),
@@ -237,7 +271,9 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
     status: state.status,
     message: state.message,
     hint: state.hint,
-    justWon: state.justWon,
+    justFinished: state.justFinished,
+    resultRecorded: state.resultRecorded,
+    hintPending,
     elapsedMs: timer.elapsedMs,
     getElapsedMs: timer.getElapsed,
     canUndo: state.status === 'playing' && canUndo(state.history),
@@ -249,7 +285,8 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
     requestHint,
     invalidMove,
     dismissMessage,
-    acknowledgeWin,
+    acknowledgeFinish,
+    markResultRecorded,
   };
 }
 

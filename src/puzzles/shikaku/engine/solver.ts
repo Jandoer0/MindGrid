@@ -12,6 +12,11 @@ export interface SolveOptions {
   /** Максимум найденных решений; для проверки уникальности достаточно 2. */
   readonly limit?: number;
   readonly timeoutMs?: number;
+  /**
+   * Детерминированный предел перебора: не зависит от скорости машины.
+   * Нужен генератору, где seed должен давать одинаковую головоломку.
+   */
+  readonly maxNodes?: number;
   /** Уже размещённые игроком прямоугольники, которые считаются верными. */
   readonly placed?: readonly ShikakuRect[];
 }
@@ -33,6 +38,7 @@ interface SearchContext {
   readonly fullMask: bigint;
   readonly limit: number;
   readonly deadline: number;
+  readonly maxNodes: number;
   solutions: ShikakuRect[][];
   nodes: number;
   timedOut: boolean;
@@ -71,6 +77,7 @@ export function solve(
 ): SolveResult {
   const limit = options.limit ?? 2;
   const timeoutMs = options.timeoutMs ?? 1500;
+  const maxNodes = options.maxNodes ?? Number.POSITIVE_INFINITY;
   const placed = options.placed ?? [];
   const width = definition.width;
   const height = definition.height;
@@ -134,7 +141,8 @@ export function solve(
     cellCandidates,
     fullMask: (1n << BigInt(width * height)) - 1n,
     limit,
-    deadline: Date.now() + timeoutMs,
+    deadline: Number.isFinite(timeoutMs) ? Date.now() + timeoutMs : Number.POSITIVE_INFINITY,
+    maxNodes,
     solutions: [],
     nodes: 0,
     timedOut: false,
@@ -155,6 +163,10 @@ export function solve(
 function search(context: SearchContext, mask: bigint, chosen: Candidate[]): void {
   if (context.solutions.length >= context.limit || context.timedOut) return;
   context.nodes += 1;
+  if (context.nodes > context.maxNodes) {
+    context.timedOut = true;
+    return;
+  }
   if ((context.nodes & 0xff) === 0 && Date.now() > context.deadline) {
     context.timedOut = true;
     return;
@@ -193,7 +205,8 @@ export function countSolutions(
   definition: ShikakuDefinition,
   limit = 2,
   timeoutMs = 1500,
+  maxNodes = Number.POSITIVE_INFINITY,
 ): { count: number; timedOut: boolean } {
-  const result = solve(definition, { limit, timeoutMs });
+  const result = solve(definition, { limit, timeoutMs, maxNodes });
   return { count: result.solutions.length, timedOut: result.timedOut };
 }

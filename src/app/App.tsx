@@ -24,7 +24,9 @@ import { registry } from '../puzzles/registry';
 import {
   DEFAULT_SETTINGS,
   loadSettings,
+  readThemeHint,
   saveSettings,
+  writeThemeHint,
   type AppSettings,
   type ThemePreference,
 } from '../storage/settings';
@@ -42,7 +44,9 @@ export function App() {
   );
   const [profile, setProfile] = useState<StoredProfile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<AppSettings>(() => ({
+    theme: readThemeHint() ?? DEFAULT_SETTINGS.theme,
+  }));
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
   );
@@ -130,6 +134,9 @@ export function App() {
     const root = document.documentElement;
     if (settings.theme === 'system') root.removeAttribute('data-theme');
     else root.dataset['theme'] = settings.theme;
+    // Загруженная из IndexedDB тема попадает в синхронный дубликат,
+    // чтобы следующий запуск не мигал светлым фоном.
+    writeThemeHint(settings.theme);
   }, [settings.theme]);
 
   const effectiveDark =

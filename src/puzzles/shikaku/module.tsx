@@ -23,6 +23,7 @@ export const shikakuRuntime: PuzzleRuntime = {
     }
   },
   isSolved: (state) => shikakuEngine.isSolved(parseStateWithDefinition(state)),
+  outcome: (state) => shikakuEngine.outcome(parseStateWithDefinition(state)),
   serializeState: (state) =>
     shikakuEngine.serializeState(parseStateWithDefinition(state)),
   getHint: (state) => shikakuEngine.getHint(parseStateWithDefinition(state)),

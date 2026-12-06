@@ -17,11 +17,6 @@ const MAX_ATTEMPTS: Record<Difficulty, number> = {
   medium: 220,
   hard: 320,
 };
-const TIME_BUDGET_MS: Record<Difficulty, number> = {
-  easy: 2500,
-  medium: 4000,
-  hard: 7000,
-};
 const SIZES: Record<Difficulty, readonly (readonly [number, number])[]> = {
   easy: [
     [4, 4],
@@ -43,11 +38,20 @@ const SIZES: Record<Difficulty, readonly (readonly [number, number])[]> = {
   ],
 };
 const MAX_AREA: Record<Difficulty, number> = { easy: 14, medium: 18, hard: 22 };
+// Проверка уникальности ограничена числом узлов, а не временем: одинаковый
+// seed должен давать одинаковое поле на любой машине.
+const UNIQUENESS_NODES: Record<Difficulty, number> = {
+  easy: 40_000,
+  medium: 80_000,
+  hard: 150_000,
+};
 
 export interface GenerateOptions {
   readonly difficulty: Difficulty;
   readonly seed?: number;
   readonly timeoutMs?: number;
+  /** Верхний предел попыток; по умолчанию — бюджет сложности. */
+  readonly maxAttempts?: number;
 }
 
 export interface GeneratedPuzzle {
@@ -67,33 +71,40 @@ export class GenerationError extends Error {
 export function generateShikaku(options: GenerateOptions): GeneratedPuzzle {
   const seed = normalizeSeed(options.seed ?? Math.floor(Math.random() * 0xffffffff));
   const difficulty = options.difficulty;
-  const deadline = Date.now() + (options.timeoutMs ?? TIME_BUDGET_MS[difficulty]);
+  // Время — только внешняя страховка (по умолчанию её нет): основной бюджет
+  // задан числом попыток и узлов, иначе seed перестаёт быть воспроизводимым.
+  const deadline = options.timeoutMs
+    ? Date.now() + options.timeoutMs
+    : Number.POSITIVE_INFINITY;
   const rng = mulberry32(seed);
   let attempts = 0;
-  let fallback: ShikakuDefinition | null = null;
+  let fallback: GeneratedPuzzle | null = null;
+  const attemptLimit = options.maxAttempts ?? MAX_ATTEMPTS[difficulty];
 
-  while (attempts < MAX_ATTEMPTS[difficulty] && Date.now() < deadline) {
+  while (attempts < attemptLimit && Date.now() < deadline) {
     attempts += 1;
     const sizes = SIZES[difficulty];
     const [width, height] = sizes[Math.floor(rng() * sizes.length)] ?? [6, 6];
     const rects = partition(width, height, MAX_AREA[difficulty], rng);
     if (!rects) continue;
     const definition = placeClues(width, height, rects, rng);
-    const uniqueness = countSolutions(definition, 2, 900);
+    const uniqueness = countSolutions(
+      definition,
+      2,
+      Number.POSITIVE_INFINITY,
+      UNIQUENESS_NODES[difficulty],
+    );
     if (uniqueness.timedOut || uniqueness.count !== 1) continue;
     const actual = classifyDifficulty(definition);
     if (actual === difficulty) {
       return { definition, seed, difficulty, attempts };
     }
-    if (!fallback) fallback = definition;
+    // Запомним валидную уникальную головоломку другой сложности: лучше
+    // отдать её, чем сообщить об ошибке после исчерпания попыток.
+    fallback ??= { definition, seed, difficulty: actual, attempts };
   }
 
-  if (fallback) {
-    const actual = classifyDifficulty(fallback);
-    if (actual === difficulty) {
-      return { definition: fallback, seed, difficulty, attempts };
-    }
-  }
+  if (fallback) return fallback;
   throw new GenerationError('Не удалось сгенерировать головоломку за отведённое время');
 }
 

@@ -44,6 +44,7 @@ export const shikakuEngine: PuzzleEngine<
   parseState,
   applyMove,
   isSolved,
+  outcome: (state) => (isSolved(state) ? 'won' : 'playing'),
   serializeState,
   getHint,
   matchesDefinition,

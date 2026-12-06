@@ -126,6 +126,26 @@ describe('компьютер', () => {
     }
   });
 
+  it('не стреляет в ореол потопленного корабля, пока есть свободные клетки', () => {
+    // Однопалубный корабль в (4,4) потоплен: клетки вокруг него заведомо пусты.
+    const sunk: Shot = {
+      x: 4,
+      y: 4,
+      outcome: 'sunk',
+      cells: [[4, 4]],
+    };
+    const halo = new Set<string>();
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) halo.add(`${4 + dx}:${4 + dy}`);
+    }
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const cell = chooseAiShot([sunk], 'hard', createRng(attempt + 1));
+      expect(cell).not.toBeNull();
+      const [x, y] = cell as [number, number];
+      expect(halo.has(`${x}:${y}`)).toBe(false);
+    }
+  });
+
   it('возвращает null, когда стрелять некуда', () => {
     const shots: Shot[] = [];
     for (let y = 0; y < BOARD_SIZE; y += 1) {
@@ -178,6 +198,103 @@ describe('движок партии', () => {
     expect(state.phase).toBe('finished');
     expect(state.winner).toBe('player');
     expect(battleshipEngine.isSolved(state)).toBe(true);
+    expect(battleshipEngine.outcome(state)).toBe('won');
+  });
+
+  it('различает поражение и незавершённую партию', () => {
+    const initial = battleshipEngine.createInitialState(definition);
+    expect(battleshipEngine.outcome(initial)).toBe('playing');
+    const lost = { ...initial, phase: 'finished' as const, winner: 'enemy' as const };
+    expect(battleshipEngine.outcome(lost)).toBe('lost');
+    expect(battleshipEngine.isSolved(lost)).toBe(false);
+  });
+
+  it('не принимает выстрел вне поля', () => {
+    const state = battleshipEngine.createInitialState(definition);
+    const placed = battleshipEngine.applyMove(state, { type: 'place', ships: flatFleet() });
+    if (!placed.ok) throw new Error('расстановка не принята');
+    for (const [x, y] of [
+      [-1, 0],
+      [0, -1],
+      [10, 0],
+      [0, 10],
+      [1.5, 2],
+    ] as const) {
+      const shot = battleshipEngine.applyMove(placed.state, { type: 'shot', x, y });
+      expect(shot.ok).toBe(false);
+    }
+    const outside = battleshipEngine.applyMove(placed.state, {
+      type: 'shot',
+      x: 0,
+      y: 0,
+    });
+    expect(outside.ok).toBe(true);
+  });
+
+  it('попадание оставляет ход, промах передаёт его', () => {
+    const initial = battleshipEngine.createInitialState(definition);
+    const placed = battleshipEngine.applyMove(initial, { type: 'place', ships: flatFleet() });
+    if (!placed.ok) throw new Error('расстановка не принята');
+    const target = definition.enemyFleet.flatMap(shipCells);
+    const [hitX, hitY] = target[0]!;
+    const hit = battleshipEngine.applyMove(placed.state, { type: 'shot', x: hitX, y: hitY });
+    if (!hit.ok) throw new Error('выстрел не принят');
+    expect(hit.state.turn).toBe('player');
+
+    const free = target.find(() => true);
+    expect(free).toBeDefined();
+    const missCell = [...Array(100).keys()]
+      .map((index) => [index % 10, Math.floor(index / 10)] as const)
+      .find(
+        ([x, y]) =>
+          !target.some(([tx, ty]) => tx === x && ty === y) &&
+          !(x === hitX && y === hitY),
+      );
+    expect(missCell).toBeDefined();
+    const miss = battleshipEngine.applyMove(hit.state, {
+      type: 'shot',
+      x: missCell![0],
+      y: missCell![1],
+    });
+    if (!miss.ok) throw new Error('выстрел не принят');
+    expect(miss.state.turn).toBe('enemy');
+
+    // Не свой ход и повторный выстрел отклоняются.
+    expect(
+      battleshipEngine.applyMove(miss.state, { type: 'shot', x: hitX, y: hitY }).ok,
+    ).toBe(false);
+    const back = battleshipEngine.applyMove(miss.state, { type: 'enemy-shot' });
+    if (!back.ok) throw new Error('ход компьютера не принят');
+    expect(
+      battleshipEngine.applyMove(back.state, { type: 'shot', x: hitX, y: hitY }).ok,
+    ).toBe(false);
+  });
+
+  it('не принимает повреждённое состояние', () => {
+    const state = battleshipEngine.createInitialState(definition);
+    const placed = battleshipEngine.applyMove(state, { type: 'place', ships: flatFleet() });
+    if (!placed.ok) throw new Error('расстановка не принята');
+    const valid = placed.state;
+    expect(() =>
+      battleshipEngine.parseState(definition, { ...valid, winner: 'player' }),
+    ).toThrow();
+    expect(() =>
+      battleshipEngine.parseState(definition, { ...valid, phase: 'finished', winner: null }),
+    ).toThrow();
+    expect(() =>
+      battleshipEngine.parseState(definition, {
+        ...valid,
+        playerShots: [{ x: 0, y: 0, outcome: 'sunk', cells: [[0, 0]] }],
+        phase: 'finished',
+        winner: 'player',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      battleshipEngine.parseState(definition, {
+        ...valid,
+        playerShots: [{ x: 0, y: 0, outcome: 'sunk', cells: [[0, 0], [5, 5]] }],
+      }),
+    ).toThrow();
   });
 
   it('подсказывает свободную клетку в свой ход', () => {

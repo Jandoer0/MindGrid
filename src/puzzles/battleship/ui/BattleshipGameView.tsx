@@ -1,13 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import type { GameViewProps } from '../../../core/types';
 import { battleshipEngine } from '../engine';
-import { remainingSizes } from '../engine/rules';
 import type { BattleshipHint, BattleshipState } from '../engine/types';
 import { Icon } from '../../../components/Icons';
 import { Board } from './Board';
+import { BattleArena, remainingEnemyShips, remainingOwnShips } from './BattleArena';
 import { BattleScore } from './BattleScore';
 import { FleetPlacer } from './FleetPlacer';
-import { FleetRemainder } from './FleetRemainder';
 
 function readState(definition: unknown, state: unknown): BattleshipState | null {
   try {
@@ -23,7 +22,6 @@ export function BattleshipGameView({
   hint,
   disabled,
   onMove,
-  onNewGame,
   onHint,
 }: GameViewProps) {
   const parsed = useMemo(() => readState(definition, state), [definition, state]);
@@ -54,12 +52,7 @@ export function BattleshipGameView({
   }
 
   const yourTurn = parsed.phase === 'battle' && parsed.turn === 'player' && !disabled;
-  const sunkByYou = parsed.playerShots.filter((shot) => shot.outcome === 'sunk').length;
-  const lostShips = parsed.enemyShots.filter((shot) => shot.outcome === 'sunk').length;
-  const enemyLeft = remainingSizes(parsed.playerShots);
-  const ownLeft = remainingSizes(parsed.enemyShots);
   const hintCell = (hint as BattleshipHint | null) ?? null;
-  const lost = parsed.phase === 'finished' && parsed.winner === 'enemy';
   const status =
     parsed.phase === 'finished'
       ? parsed.winner === 'player'
@@ -72,23 +65,23 @@ export function BattleshipGameView({
   return (
     <div className="bs-battle">
       <div className="bs-top">
-        <BattleScore enemy={10 - sunkByYou} own={10 - lostShips} />
+        <BattleScore
+          enemy={remainingEnemyShips(parsed.playerShots)}
+          own={remainingOwnShips(parsed.enemyShots)}
+        />
         <p className="bs-status" aria-live="polite" data-turn={yourTurn ? 'you' : 'enemy'}>
           {status}
         </p>
       </div>
 
-      <div className="bs-arena">
-        <FleetRemainder side="enemy" sizes={enemyLeft} />
-        <Board
-          label="Поле противника"
-          shots={parsed.playerShots}
-          hint={yourTurn ? hintCell : null}
-          onCell={(x, y) => onMove({ type: 'shot', x, y })}
-          disabled={!yourTurn}
-        />
-        <FleetRemainder side="own" sizes={ownLeft} />
-      </div>
+      <BattleArena
+        label="Поле противника"
+        yourShots={parsed.playerShots}
+        incomingShots={parsed.enemyShots}
+        hint={yourTurn ? hintCell : null}
+        onCell={(x, y) => onMove({ type: 'shot', x, y })}
+        disabled={!yourTurn}
+      />
 
       <div className="bs-bottom">
         <div className="bs-own">
@@ -114,22 +107,6 @@ export function BattleshipGameView({
           </button>
         ) : null}
       </div>
-
-      {lost ? (
-        <div className="bs-defeat" role="dialog" aria-modal="true" aria-label="Партия проиграна">
-          <div className="win-card">
-            <h2>Флот потоплен</h2>
-            <p className="win-subtitle">В этот раз противник оказался точнее.</p>
-            {onNewGame ? (
-              <div className="win-actions">
-                <button type="button" className="button button--primary" onClick={onNewGame}>
-                  Ещё партия
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

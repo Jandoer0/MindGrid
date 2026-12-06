@@ -8,6 +8,7 @@ import { chooseAiShot } from './ai';
 import {
   BOARD_SIZE,
   createRng,
+  inBoard,
   isFleetDestroyed,
   key,
   randomFleet,
@@ -86,12 +87,31 @@ function parseShots(value: unknown): readonly Shot[] {
     const rawCells = raw['cells'];
     let cells: readonly (readonly [number, number])[] | undefined;
     if (Array.isArray(rawCells)) {
+      if (rawCells.length === 0 || rawCells.length > 4) {
+        throw new PuzzleDataError('Неверный размер потопленного корабля');
+      }
       cells = rawCells.map((cell) => {
         if (!Array.isArray(cell) || cell.length !== 2) {
           throw new PuzzleDataError('Неверные клетки корабля');
         }
-        return [Number(cell[0]), Number(cell[1])] as const;
+        const [cx, cy] = [Number(cell[0]), Number(cell[1])];
+        if (
+          !Number.isInteger(cx) ||
+          !Number.isInteger(cy) ||
+          cx < 0 ||
+          cy < 0 ||
+          cx >= BOARD_SIZE ||
+          cy >= BOARD_SIZE
+        ) {
+          throw new PuzzleDataError('Клетка корабля вне поля');
+        }
+        return [cx, cy] as const;
       });
+      const xs = new Set(cells.map(([cx]) => cx));
+      const ys = new Set(cells.map(([, cy]) => cy));
+      if (xs.size > 1 && ys.size > 1) {
+        throw new PuzzleDataError('Клетки корабля не образуют линию');
+      }
     }
     return { x, y, outcome, ...(cells ? { cells } : {}) };
   });
@@ -172,6 +192,9 @@ export const battleshipEngine: PuzzleEngine<
     if (!isSide(value['turn'])) throw new PuzzleDataError('Неизвестная сторона хода');
     const winner = value['winner'];
     if (winner !== null && !isSide(winner)) throw new PuzzleDataError('Неизвестный победитель');
+    if ((phase === 'finished') !== (winner !== null)) {
+      throw new PuzzleDataError('Фаза партии не совпадает с победителем');
+    }
     if (!isDifficulty(value['difficulty'])) throw new PuzzleDataError('Неизвестная сложность');
     return {
       phase,
@@ -199,6 +222,7 @@ export const battleshipEngine: PuzzleEngine<
     if (move.type === 'shot') {
       if (state.phase !== 'battle') return { ok: false, reason: 'Партия не идёт' };
       if (state.turn !== 'player') return { ok: false, reason: 'Сейчас ход соперника' };
+      if (!inBoard(move.x, move.y)) return { ok: false, reason: 'Выстрел вне поля' };
       if (state.playerShots.some((shot) => shot.x === move.x && shot.y === move.y)) {
         return { ok: false, reason: 'В эту клетку уже стреляли' };
       }
@@ -235,6 +259,12 @@ export const battleshipEngine: PuzzleEngine<
 
   isSolved(state) {
     return state.winner === 'player';
+  },
+
+  outcome(state) {
+    if (state.winner === 'player') return 'won';
+    if (state.winner === 'enemy') return 'lost';
+    return 'playing';
   },
 
   serializeState(state) {

@@ -24,6 +24,18 @@ describe('генератор Shikaku', () => {
     20000,
   );
 
+  it('отдаёт валидную головоломку, когда бюджет сложности исчерпан', () => {
+    const generated = generateShikaku({ difficulty: 'easy', seed: 20240917, maxAttempts: 40 });
+    expect(countSolutions(generated.definition).count).toBe(1);
+  });
+
+  it('не зависит от внешнего срока при одинаковом seed', () => {
+    const fast = generateShikaku({ difficulty: 'medium', seed: 424242, timeoutMs: 12000 });
+    const slow = generateShikaku({ difficulty: 'medium', seed: 424242 });
+    expect(slow.definition).toEqual(fast.definition);
+    expect(slow.attempts).toBe(fast.attempts);
+  });
+
   it('воспроизводит поле по seed', () => {
     const first = generateShikaku({ difficulty: 'easy', seed: 7 });
     const second = generateShikaku({ difficulty: 'easy', seed: 7 });

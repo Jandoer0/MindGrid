@@ -25,6 +25,67 @@ test('партия с компьютером: выстрелы и сохране
   await expect(page.locator('.bs-board--enemy .bs-mark')).toHaveCount(1);
 });
 
+test('поражение завершает партию и попадает в статистику', async ({ page }) => {
+  await startComputerGame(page);
+
+  // Довести партию до поражения через UI долго и недетерминированно:
+  // подставляем терминальное состояние в сохранение, как после реального боя.
+  await page.evaluate(async () => {
+    const open = indexedDB.open('mindgrid');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const read = db.transaction('sessions', 'readonly');
+    interface StoredSession {
+      puzzleType: string;
+      state: Record<string, unknown>;
+      history: unknown[];
+      historyIndex: number;
+      [key: string]: unknown;
+    }
+    const rows = await new Promise<StoredSession[]>((resolve, reject) => {
+      const request = read.objectStore('sessions').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const session = rows.find((row) => row.puzzleType === 'battleship');
+    if (!session) throw new Error('сессия не найдена');
+
+    const state = {
+      ...session.state,
+      phase: 'finished',
+      turn: 'enemy',
+      winner: 'enemy',
+    };
+    const history = [...session.history];
+    history[session.historyIndex] = state;
+    const write = db.transaction('sessions', 'readwrite');
+    write.objectStore('sessions').put({
+      ...session,
+      state,
+      history,
+      status: 'playing',
+    });
+    await new Promise<void>((resolve, reject) => {
+      write.oncomplete = () => resolve();
+      write.onerror = () => reject(write.error);
+    });
+    db.close();
+  });
+
+  await page.reload();
+  const overlay = page.getByRole('dialog');
+  await expect(overlay).toContainText('Флот потоплен');
+  await expect(overlay.getByRole('button', { name: 'В каталог' })).toBeVisible();
+  await overlay.getByRole('button', { name: 'В каталог' }).click();
+
+  await page.getByRole('button', { name: 'Статистика' }).click();
+  await page.getByRole('button', { name: 'Профиль' }).click();
+  await page.getByRole('button', { name: 'Морской бой', pressed: false }).click();
+  await expect(page.getByText('1 партия').first()).toBeVisible();
+});
+
 test('онлайн-матч сводит двух игроков и передаёт ход', async ({ browser }) => {
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();

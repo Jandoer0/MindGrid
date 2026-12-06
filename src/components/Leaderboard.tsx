@@ -17,6 +17,7 @@ export function Leaderboard({ game, title }: LeaderboardProps) {
   const { profile } = useProfile();
   const [data, setData] = useState<Loaded | null>(null);
   const [offline, setOffline] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +38,14 @@ export function Leaderboard({ game, title }: LeaderboardProps) {
     return () => {
       cancelled = true;
     };
-  }, [game, profile.token]);
+  }, [game, profile.token, attempt]);
+
+  // Сеть могла вернуться: предлагаем повторить запрос, не перезагружая экран.
+  useEffect(() => {
+    const retry = () => setAttempt((value) => value + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, []);
 
   return (
     <section className="stats-group">
@@ -47,7 +55,16 @@ export function Leaderboard({ game, title }: LeaderboardProps) {
       </div>
 
       {offline ? (
-        <p className="muted">Рейтинг недоступен: нет связи с сервером.</p>
+        <div className="leader-offline">
+          <p className="muted">Рейтинг недоступен: нет связи с сервером.</p>
+          <button
+            type="button"
+            className="button button--small button--ghost"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            Повторить
+          </button>
+        </div>
       ) : data === null ? (
         <p className="muted">Считаем место в рейтинге…</p>
       ) : data.rows.length === 0 ? (
@@ -57,7 +74,7 @@ export function Leaderboard({ game, title }: LeaderboardProps) {
           {data.rows.map((row) => (
             <li
               key={row.rank}
-              className={`leader-row${row.nick === profile.nick ? ' is-me' : ''}`}
+              className={`leader-row${data.mine && row.rank === data.mine.rank ? ' is-me' : ''}`}
             >
               <span className="leader-rank">{row.rank}</span>
               <span className="leader-nick">{row.nick}</span>

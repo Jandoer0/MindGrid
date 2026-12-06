@@ -37,6 +37,7 @@ export const battleshipRuntime: PuzzleRuntime = {
     }
   },
   isSolved: (state) => battleshipEngine.isSolved(parseBattleshipState(state)),
+  outcome: (state) => battleshipEngine.outcome(parseBattleshipState(state)),
   serializeState: (state) => state,
   getHint: (state) => battleshipEngine.getHint(parseBattleshipState(state)),
   matchesDefinition: (state, definition) =>

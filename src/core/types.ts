@@ -22,6 +22,9 @@ export interface PuzzleMeta {
   readonly hintLine?: string | null;
   readonly winTitle?: string;
   readonly winSubtitle?: string;
+  /** Тексты карточки проигранной партии (если игра может проиграть). */
+  readonly lossTitle?: string;
+  readonly lossSubtitle?: string;
   /** Короткая подпись под названием в каталоге. */
   readonly tagline?: string;
   /** Есть сетевая игра с другими пользователями. */
@@ -29,6 +32,11 @@ export interface PuzzleMeta {
   /** Игра занимает всю высоту экрана (поле + своя панель). */
   readonly fillHeight?: boolean;
 }
+
+/**
+ * Исход партии. `lost` — терминальное состояние: партия завершена поражением.
+ */
+export type PuzzleOutcome = 'playing' | 'won' | 'lost';
 
 /**
  * Результат хода. Отказ — штатная ситуация (некорректное выделение),
@@ -55,6 +63,9 @@ export interface PuzzleEngine<Definition, State, Move, Hint> {
   applyMove(state: State, move: Move): MoveOutcome<State>;
 
   isSolved(state: State): boolean;
+
+  /** Исход партии; `lost` нужен играм с поражением, например морскому бою. */
+  outcome(state: State): PuzzleOutcome;
 
   serializeState(state: State): unknown;
 
@@ -89,6 +100,7 @@ export interface PuzzleRuntime {
   parseState(definition: unknown, value: unknown): unknown;
   applyMove(state: unknown, move: unknown): MoveOutcome<unknown>;
   isSolved(state: unknown): boolean;
+  outcome(state: unknown): PuzzleOutcome;
   serializeState(state: unknown): unknown;
   getHint(state: unknown): unknown | null;
   matchesDefinition(state: unknown, definition: unknown): boolean;

@@ -637,6 +637,11 @@
   justify-content: center;
 }
 
+.win-badge--loss {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .win-card h2 {
   font-size: 20px;
   letter-spacing: -0.02em;
@@ -710,7 +715,8 @@
 .game-tab {
   flex: 1 1 0;
   min-width: 0;
-  padding: 8px 12px;
+  min-height: 44px;
+  padding: 10px 12px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -961,6 +967,14 @@
 }
 
 /* Рейтинг */
+
+.leader-offline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 
 .leader-rows {
   list-style: none;

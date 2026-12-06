@@ -20,4 +20,6 @@ export const battleshipMeta: PuzzleMeta = {
   hintLine: null,
   winTitle: 'Флот противника уничтожен',
   winSubtitle: 'Все десять кораблей на дне.',
+  lossTitle: 'Флот потоплен',
+  lossSubtitle: 'В этот раз противник оказался точнее.',
 };

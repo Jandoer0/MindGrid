@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+
 import type { Difficulty, PuzzleRuntime } from '../core/types';
 import type { History } from '../core/history';
 import { registry } from '../puzzles/registry';
@@ -10,6 +11,7 @@ import {
   type StoredSession,
 } from '../storage/sessions';
 import { formatDuration } from '../app/format';
+import { useDialogFocus } from '../app/useDialogFocus';
 import { useGameSession, type LoadedSession } from '../app/useGameSession';
 import { useProfile } from '../app/profile';
 import { reportCompletion } from '../app/sync';
@@ -113,7 +115,8 @@ function loadStoredSession(stored: StoredSession): LoadedData | null {
         seed: stored.seed,
         startedAt: stored.startedAt,
         elapsedMs: stored.elapsedMs,
-        status: stored.status === 'won' ? 'won' : 'playing',
+        status: stored.status,
+        resultRecorded: stored.resultRecorded === true,
         definition,
         history,
       },
@@ -136,10 +139,17 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const recorded = useRef(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const GameView = runtime.GameView;
+  const finished = game.status !== 'playing';
+  const won = game.status === 'won';
+
+  // Результат пишется один раз; если вкладку закрыли между завершением партии
+  // и записью, при следующей загрузке попытка повторяется.
+  const needsResult = finished && !game.resultRecorded;
 
   useEffect(() => {
-    if (!game.justWon || recorded.current) return;
+    if (!(game.justFinished || needsResult) || recorded.current) return;
     recorded.current = true;
     const elapsed = Math.max(1, game.getElapsedMs());
     recordCompletion(session.puzzleType, session.difficulty, elapsed)
@@ -153,13 +163,16 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
             solveScore(session.difficulty, elapsed),
           durationMs: elapsed,
         });
+        game.markResultRecorded();
       })
       .catch(() => undefined)
-      .finally(() => game.acknowledgeWin());
+      .finally(() => game.acknowledgeFinish());
   }, [
-    game.justWon,
+    game.justFinished,
+    needsResult,
     game.getElapsedMs,
-    game.acknowledgeWin,
+    game.acknowledgeFinish,
+    game.markResultRecorded,
     game.current,
     runtime,
     session,
@@ -184,7 +197,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
     }
   };
 
-  const solved = game.status === 'won';
+  useDialogFocus(overlayRef, onExit);
   const tools = runtime.meta.tools ?? {};
   const hasTools =
     tools.hint !== false || tools.undo !== false || tools.redo !== false || tools.reset !== false;
@@ -199,7 +212,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           <h1>{runtime.meta.title}</h1>
           <p>{DIFFICULTY_LABELS[session.difficulty]}</p>
         </div>
-        <span className={`timer${solved ? ' is-stopped' : ''}`} aria-label="Время игры">
+        <span className={`timer${finished ? ' is-stopped' : ''}`} aria-label="Время игры">
           {formatDuration(game.elapsedMs)}
         </span>
       </header>
@@ -209,26 +222,36 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           definition={session.definition}
           state={game.current}
           hint={game.hint}
-          disabled={solved}
+          disabled={finished}
           onMove={game.applyMove}
           onInvalidMove={game.invalidMove}
           onNewGame={() => void startNew()}
           onHint={game.requestHint}
         />
-        {solved ? (
+        {finished ? (
           <div
+            ref={overlayRef}
             className="win-overlay"
             role="dialog"
             aria-modal="true"
             aria-labelledby="win-title"
           >
             <div className="win-card">
-              <span className="win-badge" aria-hidden="true">
-                <Icon name="check" size={26} />
+              <span
+                className={`win-badge${won ? '' : ' win-badge--loss'}`}
+                aria-hidden="true"
+              >
+                <Icon name={won ? 'check' : 'close'} size={26} />
               </span>
-              <h2 id="win-title">{runtime.meta.winTitle ?? 'Поле собрано'}</h2>
+              <h2 id="win-title">
+                {won
+                  ? (runtime.meta.winTitle ?? 'Поле собрано')
+                  : (runtime.meta.lossTitle ?? 'Партия проиграна')}
+              </h2>
               <p className="win-subtitle">
-                {runtime.meta.winSubtitle ?? 'Все прямоугольники на своих местах.'}
+                {won
+                  ? (runtime.meta.winSubtitle ?? 'Все прямоугольники на своих местах.')
+                  : (runtime.meta.lossSubtitle ?? 'Попробуйте ещё раз.')}
               </p>
               <dl className="win-stats">
                 <div>
@@ -275,7 +298,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
             type="button"
             className="tool-button"
             onClick={game.requestHint}
-            disabled={solved}
+            disabled={finished || game.hintPending}
           >
             <Icon name="hint" />
             <span>Подсказка</span>
@@ -304,7 +327,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           </button>
         ) : null}
         {tools.reset !== false ? (
-          <button type="button" className="tool-button" onClick={game.reset} disabled={solved}>
+          <button type="button" className="tool-button" onClick={game.reset} disabled={finished}>
             <Icon name="clear" />
             <span>Очистить</span>
           </button>

@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useDialogFocus } from '../app/useDialogFocus';
 import { useProfile } from '../app/profile';
 import { daysUntilExpiry, NICK_MAX_LENGTH } from '../core/identity';
 import { formatDate } from '../app/format';
@@ -21,6 +22,8 @@ export function ProfileScreen() {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmFresh, setConfirmFresh] = useState(false);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(confirmRef, () => setConfirmFresh(false));
 
   // Ник мог прийти с сервера при сверке профиля.
   useEffect(() => {
@@ -150,7 +153,13 @@ export function ProfileScreen() {
           визита, сейчас это {formatDate(profile.lastSeenAt)}.
         </p>
         {confirmFresh ? (
-          <div className="replace-confirm" role="alertdialog" aria-label="Новый профиль">
+          <div
+            ref={confirmRef}
+            className="replace-confirm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Новый профиль"
+          >
             <p>Текущий профиль и вся его статистика на этом устройстве будут удалены.</p>
             <div className="replace-actions">
               <button

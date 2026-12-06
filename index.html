@@ -13,6 +13,24 @@
     <title>MindGrid</title>
   </head>
   <body>
+    <script>
+      // Тема ставится до отрисовки, чтобы не мигать светлым фоном.
+      (function () {
+        try {
+          var theme = localStorage.getItem('mindgrid.theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.dataset.theme = theme;
+          }
+          var dark =
+            theme === 'dark' ||
+            (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#171614' : '#f7f4ef');
+        } catch (error) {
+          /* localStorage недоступен — остаётся системная тема. */
+        }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

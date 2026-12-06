@@ -18,9 +18,28 @@ function pick<T>(items: readonly T[], random: Rng): T | undefined {
   return items[index];
 }
 
+/**
+ * Ореол потопленного корабля: корабли не касаются даже углами,
+ * поэтому эти клетки заведомо пустые.
+ */
+function haloCells(shots: readonly Shot[]): Set<string> {
+  const halo = new Set<string>();
+  for (const [x, y] of sunkShipCells(shots)) {
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const cx = x + dx;
+        const cy = y + dy;
+        if (inBoard(cx, cy)) halo.add(key(cx, cy));
+      }
+    }
+  }
+  return halo;
+}
+
 /** Клетки-соседи непотопленного попадания: добиваем корабль. */
 function targetCells(shots: readonly Shot[]): Cell[] {
   const taken = new Set(shots.map((shot) => key(shot.x, shot.y)));
+  for (const cellKey of haloCells(shots)) taken.add(cellKey);
   const result: Cell[] = [];
   for (const [hx, hy] of hitsWithoutSunk(shots)) {
     for (const [dx, dy] of [
@@ -44,6 +63,7 @@ function probabilityCells(shots: readonly Shot[]): Cell[] {
     shots.filter((shot) => shot.outcome === 'miss').map((shot) => key(shot.x, shot.y)),
   );
   for (const [x, y] of sunkShipCells(shots)) blocked.add(key(x, y));
+  for (const cellKey of haloCells(shots)) blocked.add(cellKey);
   const openHits = new Set(hitsWithoutSunk(shots).map(([x, y]) => key(x, y)));
   const sizes = remainingSizes(shots);
   const weights = new Map<string, number>();
@@ -110,15 +130,21 @@ export function chooseAiShot(
 
   if (difficulty === 'easy') return pick(free, random) ?? null;
 
+  // На среднем и сложном уровне ИИ не тратит выстрелы на ореол
+  // потопленных кораблей, пока есть свободные клетки.
+  const halo = haloCells(shots);
+  const open = free.filter(([x, y]) => !halo.has(key(x, y)));
+  const candidates = open.length > 0 ? open : free;
+
   if (difficulty === 'medium') {
     const targets = targetCells(shots);
     if (targets.length > 0) return pick(targets, random) ?? null;
-    const parity = free.filter(([x, y]) => (x + y) % 2 === 0);
-    return pick(parity, random) ?? pick(free, random) ?? null;
+    const parity = candidates.filter(([x, y]) => (x + y) % 2 === 0);
+    return pick(parity, random) ?? pick(candidates, random) ?? null;
   }
 
   const targets = targetCells(shots);
   if (targets.length > 0 && random() < 0.35) return pick(targets, random) ?? null;
   const best = probabilityCells(shots);
-  return pick(best, random) ?? pick(free, random) ?? null;
+  return pick(best, random) ?? pick(candidates, random) ?? null;
 }

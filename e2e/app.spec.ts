@@ -60,6 +60,27 @@ test('партия сохраняется, завершается и попад�
   await expect(page.getByText('1 партия').first()).toBeVisible();
 });
 
+test('инструменты отменяют и повторяют ход', async ({ page }) => {
+  const { definition, solution } = await startEasyGame(page);
+  const first = solution[0];
+  if (!first) throw new Error('Пустое решение');
+
+  await dragRect(page, definition, first);
+  await expect(page.locator('.shikaku-rect')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Отменить' }).click();
+  await expect(page.locator('.shikaku-rect')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.locator('.shikaku-rect')).toHaveCount(1);
+});
+
+test('подсказка не блокирует интерфейс и ведёт к корректному ходу', async ({ page }) => {
+  await startEasyGame(page);
+  await page.getByRole('button', { name: 'Подсказка' }).click();
+  await expect(page.locator('.shikaku-hint')).toBeVisible({ timeout: 15_000 });
+});
+
 test('сенсорное выделение и удаление прямоугольника', async ({ page, context }) => {
   const { definition, solution } = await startEasyGame(page);
   const first = solution[0];

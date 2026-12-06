@@ -13,7 +13,9 @@ const BASE_SCORE: Record<Difficulty, number> = {
 export const MIN_SCORE = 50;
 
 export function solveScore(difficulty: Difficulty, elapsedMs: number): number {
-  const minutes = Math.max(0, elapsedMs) / 60_000;
+  // Повреждённый таймер не должен превращать очки в NaN: сервер отверг бы их.
+  const safeMs = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  const minutes = safeMs / 60_000;
   const score = BASE_SCORE[difficulty] / (1 + minutes / 5);
   return Math.max(MIN_SCORE, Math.round(score));
 }

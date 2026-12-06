@@ -21,7 +21,9 @@ export interface StoredSession {
   readonly historyIndex: number;
   readonly startedAt: number;
   readonly elapsedMs: number;
-  readonly status: 'playing' | 'won';
+  readonly status: 'playing' | 'won' | 'lost';
+  /** Результат завершённой партии уже записан в статистику. */
+  readonly resultRecorded?: boolean;
   readonly updatedAt: number;
 }
 

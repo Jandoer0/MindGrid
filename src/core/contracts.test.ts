@@ -37,6 +37,7 @@ const counterEngine: PuzzleEngine<CounterDefinition, CounterState, CounterMove, 
     return { ok: true, state: { ...state, value: state.value + move.amount } };
   },
   isSolved: (state) => state.value === state.target,
+  outcome: (state) => (state.value === state.target ? 'won' : 'playing'),
   serializeState: (state) => ({ value: state.value }),
   getHint: (state) => (state.value < state.target ? { amount: 1 } : null),
   matchesDefinition: (state, definition) => state.target === definition.target,
@@ -72,6 +73,7 @@ const counterRuntime: PuzzleRuntime = {
     return counterEngine.applyMove(parsedState, { type: 'add', amount: raw['amount'] });
   },
   isSolved: (state) => counterEngine.isSolved(state as CounterState),
+  outcome: (state) => counterEngine.outcome(state as CounterState),
   serializeState: (state) => counterEngine.serializeState(state as CounterState),
   getHint: (state) => counterEngine.getHint(state as CounterState),
   matchesDefinition: (state, definition) =>

@@ -7,7 +7,15 @@ export interface WorkerGenerateRequest {
   readonly params: GenerateParams;
 }
 
-export type WorkerRequest = WorkerGenerateRequest;
+export interface WorkerHintRequest {
+  readonly id: number;
+  readonly kind: 'hint';
+  readonly puzzleType: string;
+  readonly definition: unknown;
+  readonly state: unknown;
+}
+
+export type WorkerRequest = WorkerGenerateRequest | WorkerHintRequest;
 
 export type WorkerResponse =
   | { readonly id: number; readonly ok: true; readonly result: unknown }

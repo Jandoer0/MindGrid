@@ -54,14 +54,11 @@ function failAll(error: Error): void {
   pending.clear();
 }
 
-/**
- * Генерация в Web Worker. Если Worker недоступен, вызывается тот же модуль
- * в основном потоке — поведение приложения не зависит от окружения.
- */
-export async function generatePuzzle(
+function runInWorker(
+  message: { kind: 'generate'; params: GenerateParams } | { kind: 'hint'; definition: unknown; state: unknown },
   puzzleType: string,
-  params: GenerateParams,
   fallback: () => unknown,
+  timeoutMessage: string,
 ): Promise<unknown> {
   const instance = getWorker();
   if (!instance) return Promise.resolve().then(fallback);
@@ -70,17 +67,48 @@ export async function generatePuzzle(
   return new Promise<unknown>((resolve, reject) => {
     const timer = setTimeout(() => {
       // Зависший воркер пересоздаётся, иначе следующие запросы будут ждать
-      // тот же таймаут при уже исчерпанном бюджете генерации.
+      // тот же таймаут при уже исчерпанном бюджете.
       worker?.terminate();
       worker = null;
-      failAll(new Error('Генерация заняла слишком много времени'));
+      failAll(new Error(timeoutMessage));
     }, WORKER_TIMEOUT_MS);
     pending.set(id, { resolve, reject, timer });
     instance.postMessage({
       id,
-      kind: 'generate',
       puzzleType,
-      params,
+      ...message,
     });
   });
+}
+
+/**
+ * Генерация в Web Worker. Если Worker недоступен, вызывается тот же модуль
+ * в основном потоке — поведение приложения не зависит от окружения.
+ */
+export function generatePuzzle(
+  puzzleType: string,
+  params: GenerateParams,
+  fallback: () => unknown,
+): Promise<unknown> {
+  return runInWorker(
+    { kind: 'generate', params },
+    puzzleType,
+    fallback,
+    'Генерация заняла слишком много времени',
+  );
+}
+
+/** Поиск подсказки в Web Worker: на сложных полях он тоже небыстрый. */
+export function requestHint(
+  puzzleType: string,
+  definition: unknown,
+  state: unknown,
+  fallback: () => unknown,
+): Promise<unknown> {
+  return runInWorker(
+    { kind: 'hint', definition, state },
+    puzzleType,
+    fallback,
+    'Подсказка считается слишком долго',
+  );
 }
