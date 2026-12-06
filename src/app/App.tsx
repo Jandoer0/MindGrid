@@ -102,6 +102,16 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Сообщение о готовности к офлайну не должно висеть поверх интерфейса.
+  useEffect(() => {
+    if (!offlineReady && !swOfflineReady) return undefined;
+    const timer = window.setTimeout(() => {
+      setOfflineReady(false);
+      setSwOfflineReady(false);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [offlineReady, swOfflineReady, setSwOfflineReady]);
+
   useEffect(() => {
     loadSettings()
       .then(setSettings)

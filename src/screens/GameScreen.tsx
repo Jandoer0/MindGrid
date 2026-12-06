@@ -186,6 +186,8 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
 
   const solved = game.status === 'won';
   const tools = runtime.meta.tools ?? {};
+  const hasTools =
+    tools.hint !== false || tools.undo !== false || tools.redo !== false || tools.reset !== false;
 
   return (
     <div className="screen game-screen">
@@ -202,7 +204,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
         </span>
       </header>
 
-      <div className="board-wrap">
+      <div className={`board-wrap${runtime.meta.fillHeight ? ' board-wrap--fill' : ''}`}>
         <GameView
           definition={session.definition}
           state={game.current}
@@ -211,6 +213,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           onMove={game.applyMove}
           onInvalidMove={game.invalidMove}
           onNewGame={() => void startNew()}
+          onHint={game.requestHint}
         />
         {solved ? (
           <div
@@ -265,6 +268,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
         {game.message ?? ''}
       </p>
 
+      {hasTools ? (
       <div className="game-toolbar" role="toolbar" aria-label="Действия в игре">
         {tools.hint !== false ? (
           <button
@@ -306,6 +310,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           </button>
         ) : null}
       </div>
+      ) : null}
 
       {runtime.meta.hintLine !== null ? (
         <p className="game-hintline">

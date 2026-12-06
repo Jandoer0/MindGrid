@@ -245,45 +245,45 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
 
       {match && match.status !== 'placing' ? (
         <div className="bs-battle">
-          <BattleScore
-            enemy={10 - match.yourShots.filter((shot) => shot.outcome === 'sunk').length}
-            own={10 - match.sunkYourShips.length}
+          <div className="bs-top">
+            <BattleScore
+              enemy={10 - match.yourShots.filter((shot) => shot.outcome === 'sunk').length}
+              own={10 - match.sunkYourShips.length}
+            />
+            <p
+              className="bs-status"
+              aria-live="polite"
+              data-turn={match.yourTurn ? 'you' : 'enemy'}
+            >
+              {match.status === 'finished'
+                ? match.youWon
+                  ? 'Победа'
+                  : 'Поражение'
+                : match.yourTurn
+                  ? 'Ваш ход'
+                  : 'Ход противника'}
+            </p>
+          </div>
+
+          <Board
+            label={`Поле соперника ${match.opponentNick}`}
+            shots={match.yourShots}
+            onCell={(x, y) => void shoot(x, y)}
+            disabled={!match.yourTurn || match.status === 'finished'}
           />
 
-          <div className="bs-field">
-            <div className="bs-field-head">
-              <h2>Поле соперника</h2>
+          <div className="bs-bottom">
+            <div className="bs-own">
+              <p className="bs-label">Ваш флот</p>
+              <Board
+                label="Ваше поле"
+                ships={match.yourFleet ?? []}
+                shots={match.incomingShots}
+                showShips
+                variant="own"
+              />
             </div>
-            <Board
-              label={`Поле соперника ${match.opponentNick}`}
-              shots={match.yourShots}
-              onCell={(x, y) => void shoot(x, y)}
-              disabled={!match.yourTurn || match.status === 'finished'}
-            />
           </div>
-
-          <div className="bs-field bs-field--own">
-            <div className="bs-field-head">
-              <h2>Ваш флот</h2>
-            </div>
-            <Board
-              label="Ваше поле"
-              ships={match.yourFleet ?? []}
-              shots={match.incomingShots}
-              showShips
-              variant="own"
-            />
-          </div>
-
-          <p className="bs-status" aria-live="polite">
-            {match.status === 'finished'
-              ? match.youWon
-                ? 'Вы победили.'
-                : 'Соперник победил.'
-              : match.yourTurn
-                ? 'Ваш ход.'
-                : `Ходит ${match.opponentNick}…`}
-          </p>
 
           {match.status === 'finished' ? (
             <div className="online-card">

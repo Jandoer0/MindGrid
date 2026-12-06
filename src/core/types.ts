@@ -26,6 +26,8 @@ export interface PuzzleMeta {
   readonly tagline?: string;
   /** Есть сетевая игра с другими пользователями. */
   readonly online?: boolean;
+  /** Игра занимает всю высоту экрана (поле + своя панель). */
+  readonly fillHeight?: boolean;
 }
 
 /**
@@ -72,6 +74,8 @@ export interface GameViewProps {
   readonly onInvalidMove?: (message: string) => void;
   /** Новая партия того же типа и сложности; нужна играм с собственным финалом. */
   readonly onNewGame?: () => void;
+  /** Запрос подсказки, если игра рисует кнопку сама. */
+  readonly onHint?: () => void;
 }
 
 /**
