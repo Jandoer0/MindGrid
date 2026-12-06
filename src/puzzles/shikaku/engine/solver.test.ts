@@ -34,6 +34,12 @@ describe('решатель Shikaku', () => {
     expect(result.solutions).toHaveLength(2);
   });
 
+  it('уважает детерминированный бюджет узлов', () => {
+    const result = solve(unique, { maxNodes: 0 });
+    expect(result.timedOut).toBe(true);
+    expect(result.solutions).toHaveLength(0);
+  });
+
   it('сообщает об отсутствии решения', () => {
     const noSolution = parseDefinition({
       width: 2,

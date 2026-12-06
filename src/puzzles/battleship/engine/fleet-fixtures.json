@@ -1,0 +1,31 @@
+{
+  "sizes": [4, 3, 3, 2, 2, 2, 1, 1, 1, 1],
+  "fleet": [
+    { "x": 0, "y": 0, "size": 4, "horizontal": true },
+    { "x": 0, "y": 2, "size": 3, "horizontal": true },
+    { "x": 0, "y": 4, "size": 3, "horizontal": true },
+    { "x": 0, "y": 6, "size": 2, "horizontal": true },
+    { "x": 3, "y": 6, "size": 2, "horizontal": true },
+    { "x": 6, "y": 6, "size": 2, "horizontal": true },
+    { "x": 0, "y": 8, "size": 1, "horizontal": true },
+    { "x": 2, "y": 8, "size": 1, "horizontal": true },
+    { "x": 4, "y": 8, "size": 1, "horizontal": true },
+    { "x": 6, "y": 8, "size": 1, "horizontal": true }
+  ],
+  "touching": [
+    { "x": 0, "y": 0, "size": 1, "horizontal": true },
+    { "x": 1, "y": 1, "size": 1, "horizontal": true }
+  ],
+  "overlapping": [
+    { "x": 0, "y": 0, "size": 2, "horizontal": true },
+    { "x": 1, "y": 0, "size": 2, "horizontal": true }
+  ],
+  "outOfBoard": [{ "x": 9, "y": 9, "size": 4, "horizontal": true }],
+  "shots": [
+    { "x": 0, "y": 0, "outcome": "hit" },
+    { "x": 1, "y": 0, "outcome": "hit" },
+    { "x": 2, "y": 0, "outcome": "hit" },
+    { "x": 3, "y": 0, "outcome": "sunk", "cells": 4 },
+    { "x": 9, "y": 9, "outcome": "miss" }
+  ]
+}

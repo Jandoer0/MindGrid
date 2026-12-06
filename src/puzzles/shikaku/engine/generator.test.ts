@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeLogic, classifyDifficulty } from './difficulty';
 import { generateShikaku, getHint, mulberry32 } from './generator';
 import { addRect, createInitialState, isSolved, parseDefinition } from './rules';
-import { countSolutions } from './solver';
+import { countSolutions, solve } from './solver';
 
 describe('seed', () => {
   it('детерминирован', () => {
@@ -52,6 +52,21 @@ describe('генератор Shikaku', () => {
       expect(clue.y).toBeLessThan(height);
       expect(clue.value).toBeGreaterThanOrEqual(1);
       expect(clue.value).toBeLessThanOrEqual(width * height);
+    }
+
+    // Каждое число равно площади прямоугольника, который его накрывает.
+    const solution = solve(generated.definition).solutions[0];
+    expect(solution).toBeDefined();
+    for (const rect of solution ?? []) {
+      const inside = clues.filter(
+        (clue) =>
+          clue.x >= rect.x &&
+          clue.x < rect.x + rect.width &&
+          clue.y >= rect.y &&
+          clue.y < rect.y + rect.height,
+      );
+      expect(inside).toHaveLength(1);
+      expect(inside[0]?.value).toBe(rect.width * rect.height);
     }
   });
 
