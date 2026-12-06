@@ -339,8 +339,8 @@ button.bs-cell:not(:disabled):active {
 .bs-bottom {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 14px;
   margin-top: 6px;
 }
 
@@ -349,7 +349,7 @@ button.bs-cell:not(:disabled):active {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: min(100%, 22vh);
+  width: min(100%, 22vh, 190px);
   flex: 0 0 auto;
 }
 
@@ -501,24 +501,20 @@ button.bs-cell:not(:disabled):active {
   padding: 18px;
 }
 
-/* Превью морского боя в каталоге */
+/* Превью морского боя: борд занимает всю рамку превью */
 
 .bs-preview {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-  background:
-    radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--rect-4) 34%, transparent), transparent 70%),
-    var(--surface-2);
-  border-radius: 14px;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: var(--field);
 }
 
 .bs-preview .bs-board {
-  width: 128px;
-  border-radius: 10px;
-  padding: 3px;
-  gap: 1px;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
 }
 
@@ -581,5 +577,31 @@ button.bs-cell:not(:disabled):active {
   .bs-hint {
     min-width: 76px;
     padding: 8px 10px;
+  }
+}
+
+/* Десктоп: бой не растягивается на всю ширину и не «висит» по центру экрана. */
+@media (min-width: 720px) {
+  .bs-battle {
+    max-width: 470px;
+    margin-inline: auto;
+    margin-block: 0;
+  }
+
+  .bs-own {
+    width: min(100%, 190px);
+  }
+
+  .bs-bottom {
+    justify-content: center;
+  }
+
+  .bs-hint {
+    min-width: 104px;
+    padding: 14px 16px;
+  }
+
+  .bs-status {
+    font-size: 13px;
   }
 }

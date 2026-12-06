@@ -17,6 +17,7 @@ import { CatalogScreen } from '../screens/CatalogScreen';
 import { GameScreen } from '../screens/GameScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { MultiplayerScreen } from '../screens/MultiplayerScreen';
+import { GameLobbyScreen } from '../screens/GameLobbyScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { registry } from '../puzzles/registry';
@@ -242,13 +243,23 @@ export function App() {
       case 'online':
         content = <MultiplayerScreen onExit={() => go({ name: 'catalog' })} />;
         break;
+      case 'game':
+        content = (
+          <GameLobbyScreen
+            key={route.puzzleType}
+            puzzleType={route.puzzleType}
+            onBack={() => go({ name: 'catalog' })}
+            onStart={handleCreate}
+            onContinue={(sessionId) => go({ name: 'play', sessionId })}
+            onPlayOnline={() => go({ name: 'online' })}
+          />
+        );
+        break;
       default:
         content = (
           <CatalogScreen
             registry={registry}
-            onCreate={handleCreate}
-            onContinue={(sessionId) => go({ name: 'play', sessionId })}
-            onPlayOnline={() => go({ name: 'online' })}
+            onOpen={(puzzleType) => go({ name: 'game', puzzleType })}
           />
         );
     }

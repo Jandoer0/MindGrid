@@ -12,7 +12,7 @@ test('приложение работает без сети после перв�
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
-  await expect(page.locator('#game-shikaku')).toBeVisible();
+  await expect(page.locator('.game-tile').filter({ hasText: 'Shikaku' })).toBeVisible();
 
   await context.setOffline(false);
 });

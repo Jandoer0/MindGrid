@@ -6,6 +6,7 @@ export type Route =
   | { readonly name: 'settings' }
   | { readonly name: 'profile' }
   | { readonly name: 'online' }
+  | { readonly name: 'game'; readonly puzzleType: string }
   | { readonly name: 'play'; readonly sessionId: string };
 
 export interface ParsedLocation {
@@ -38,6 +39,9 @@ export function readLocation(pathname: string): ParsedLocation {
   if (rest.length === 2 && rest[0] === 'play' && rest[1]) {
     return { token, route: { name: 'play', sessionId: rest[1] } };
   }
+  if (rest.length === 2 && rest[0] === 'game' && rest[1]) {
+    return { token, route: { name: 'game', puzzleType: rest[1] } };
+  }
   return { token, route: { name: 'catalog' } };
 }
 
@@ -52,6 +56,8 @@ export function pathFor(token: string, route: Route): string {
       return `${base}/profile`;
     case 'online':
       return `${base}/online`;
+    case 'game':
+      return `${base}/game/${encodeURIComponent(route.puzzleType)}`;
     case 'play':
       return `${base}/play/${encodeURIComponent(route.sessionId)}`;
     default:

@@ -19,7 +19,8 @@ test('каталог не ходит во внешнюю сеть и отдаё�
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
-  await expect(page.locator('#game-shikaku')).toBeVisible();
+  await expect(page.locator('.game-tile').filter({ hasText: 'Shikaku' })).toBeVisible();
+  await expect(page.locator('.game-tile').filter({ hasText: 'Морской бой' })).toBeVisible();
 
   const manifest = await page.request.get('/manifest.webmanifest');
   expect(manifest.status()).toBe(200);
@@ -92,10 +93,9 @@ test('новая игра заменяет незавершённую без п�
   await page.getByRole('button', { name: 'В каталог' }).click();
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
 
-  const card = page.locator('.game-card').filter({ hasText: 'Shikaku' });
-  await expect(card.getByRole('button', { name: /Продолжить/u })).toBeVisible();
-  await card.getByRole('button', { name: 'Начать игру' }).click();
-  await card.getByRole('button', { name: 'Средняя' }).click();
+  await page.locator('.game-tile').filter({ hasText: 'Shikaku' }).click();
+  await expect(page.getByRole('button', { name: /Продолжить/u })).toBeVisible();
+  await page.getByRole('button', { name: 'Средняя' }).click();
 
   await expect(page.locator('.shikaku-board')).toBeVisible();
   expect(await page.getByRole('alertdialog').count()).toBe(0);

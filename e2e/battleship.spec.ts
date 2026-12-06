@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function startComputerGame(page: Page) {
   await page.goto('/');
-  const card = page.locator('.game-card').filter({ hasText: 'Морской бой' });
-  await card.getByRole('button', { name: 'Лёгкая' }).click();
+  await page.locator('.game-tile').filter({ hasText: 'Морской бой' }).click();
+  await page.getByRole('button', { name: 'Лёгкая' }).click();
   await page.locator('.bs-placer').waitFor();
   await page.getByRole('button', { name: 'Расставить случайно' }).click();
   await page.getByRole('button', { name: 'В бой' }).click();
@@ -33,11 +33,8 @@ test('онлайн-матч сводит двух игроков и переда
 
   const join = async (page: Page) => {
     await page.goto('/');
-    await page
-      .locator('.game-card')
-      .filter({ hasText: 'Морской бой' })
-      .getByRole('button', { name: 'Против игрока' })
-      .click();
+    await page.locator('.game-tile').filter({ hasText: 'Морской бой' }).click();
+    await page.getByRole('button', { name: 'Против игрока' }).click();
     await page.getByRole('button', { name: 'Найти соперника' }).click();
     await page.locator('.bs-placer').waitFor({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Расставить случайно' }).click();
