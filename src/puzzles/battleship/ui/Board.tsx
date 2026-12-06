@@ -161,7 +161,7 @@ export function Board({
           ))}
         </div>
       ) : null}
-      {cells}
+      <div className="bs-grid">{cells}</div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { GameViewProps } from '../../../core/types';
 import { battleshipEngine } from '../engine';
 import type { BattleshipHint, BattleshipState } from '../engine/types';
 import { Board } from './Board';
+import { BattleScore } from './BattleScore';
 import { FleetPlacer } from './FleetPlacer';
 
 function readState(definition: unknown, state: unknown): BattleshipState | null {
@@ -56,10 +57,11 @@ export function BattleshipGameView({
 
   return (
     <div className="bs-battle">
+      <BattleScore enemy={10 - sunkByYou} own={10 - lostShips} />
+
       <div className="bs-field">
         <div className="bs-field-head">
           <h2>Поле противника</h2>
-          <span>Кораблей: {10 - sunkByYou} из 10</span>
         </div>
         <Board
           label="Поле противника"
@@ -73,7 +75,6 @@ export function BattleshipGameView({
       <div className="bs-field bs-field--own">
         <div className="bs-field-head">
           <h2>Ваш флот</h2>
-          <span>Кораблей: {10 - lostShips} из 10</span>
         </div>
         <Board
           label="Ваше поле"

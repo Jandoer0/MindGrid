@@ -13,6 +13,7 @@ import {
   type MatchView,
 } from '../app/api';
 import { Board } from '../puzzles/battleship/ui/Board';
+import { BattleScore } from '../puzzles/battleship/ui/BattleScore';
 import type { Ship } from '../puzzles/battleship/engine/types';
 import { FleetPlacer } from '../puzzles/battleship/ui/FleetPlacer';
 import { battleshipScore } from '../puzzles/battleship/scoring';
@@ -244,12 +245,14 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
 
       {match && match.status !== 'placing' ? (
         <div className="bs-battle">
+          <BattleScore
+            enemy={10 - match.yourShots.filter((shot) => shot.outcome === 'sunk').length}
+            own={10 - match.sunkYourShips.length}
+          />
+
           <div className="bs-field">
             <div className="bs-field-head">
               <h2>Поле соперника</h2>
-              <span>
-                Кораблей: {10 - match.yourShots.filter((shot) => shot.outcome === 'sunk').length} из 10
-              </span>
             </div>
             <Board
               label={`Поле соперника ${match.opponentNick}`}
@@ -262,7 +265,6 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
           <div className="bs-field bs-field--own">
             <div className="bs-field-head">
               <h2>Ваш флот</h2>
-              <span>Кораблей: {10 - match.sunkYourShips.length} из 10</span>
             </div>
             <Board
               label="Ваше поле"
