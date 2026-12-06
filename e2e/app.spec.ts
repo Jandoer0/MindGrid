@@ -84,7 +84,7 @@ test('тема сохраняется между запусками', async ({ p
   );
 });
 
-test('замена незавершённой партии требует подтверждения', async ({ page }) => {
+test('новая игра заменяет незавершённую без предупреждения', async ({ page }) => {
   const { definition, solution } = await startEasyGame(page);
   const first = solution[0];
   if (!first) throw new Error('Пустое решение');
@@ -92,19 +92,31 @@ test('замена незавершённой партии требует под
   await page.getByRole('button', { name: 'В каталог' }).click();
   await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
 
-  await page
-    .locator('.game-card')
-    .filter({ hasText: 'Shikaku' })
-    .getByRole('button', { name: 'Средняя' })
-    .click();
-  const confirm = page.getByRole('alertdialog');
-  await expect(confirm).toContainText('будет удалена');
-  await confirm.getByRole('button', { name: 'Начать заново' }).click();
+  const card = page.locator('.game-card').filter({ hasText: 'Shikaku' });
+  await expect(card.getByRole('button', { name: /Продолжить/u })).toBeVisible();
+  await card.getByRole('button', { name: 'Начать игру' }).click();
+  await card.getByRole('button', { name: 'Средняя' }).click();
 
   await expect(page.locator('.shikaku-board')).toBeVisible();
+  expect(await page.getByRole('alertdialog').count()).toBe(0);
   const sessions = await readSessions(page);
   expect(sessions).toHaveLength(1);
   expect(sessions[0]?.difficulty).toBe('medium');
+});
+
+test('логотип ведёт на дашборд с полной перезагрузкой', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.brand-link')).toBeVisible();
+  await page.evaluate(() => {
+    (window as Window & { __stayMarker?: number }).__stayMarker = 1;
+  });
+  await page.locator('.brand-link').click();
+  await expect(page.getByRole('heading', { name: 'MindGrid' })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as Window & { __stayMarker?: number }).__stayMarker ?? null,
+    ),
+  ).toBeNull();
 });
 
 test('новая сессия создаётся после завершения игры', async ({ page }) => {

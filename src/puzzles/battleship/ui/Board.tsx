@@ -1,4 +1,4 @@
-import { BOARD_SIZE, key, shipCells, type ShipShape } from '../engine/rules';
+import { BOARD_SIZE, excludedCells, key, shipCells, type ShipShape } from '../engine/rules';
 import type { Shot } from '../engine/types';
 
 const COLUMNS = 'АБВГДЕЖЗИК';
@@ -38,6 +38,12 @@ export function Board({
   for (const shot of shots) {
     if (shot.cells) for (const [x, y] of shot.cells) sunkSet.add(key(x, y));
   }
+  // Вокруг потопленных кораблей кораблей быть не может — показываем это визуально.
+  // На своём поле корабли и так видны, кайма там только мешает.
+  const excludedSet =
+    variant === 'enemy'
+      ? new Set(excludedCells(shots).map(([x, y]) => key(x, y)))
+      : new Set<string>();
 
   const cells = [];
   for (let y = 0; y < BOARD_SIZE; y += 1) {
@@ -49,6 +55,7 @@ export function Board({
       if (shipCellSet.has(cellKey)) classes.push('bs-cell--ship');
       if (shot) classes.push(`bs-cell--${shot.outcome}`);
       if (sunkSet.has(cellKey)) classes.push('bs-cell--sunk');
+      if (excludedSet.has(cellKey) && !shot) classes.push('bs-cell--excluded');
       if (hint && hint.x === x && hint.y === y) classes.push('bs-cell--hint');
 
       const mark =
@@ -97,6 +104,22 @@ export function Board({
 
   return (
     <div className={`bs-board bs-board--${variant}`} role="grid" aria-label={label}>
+      {showShips && ships.length > 0 ? (
+        <div className="bs-ships" aria-hidden="true">
+          {ships.map((ship) => (
+            <span
+              key={'id' in ship && typeof ship.id === 'string' ? ship.id : `${ship.x}:${ship.y}`}
+              className="bs-ship"
+              style={{
+                left: `${ship.x * 10}%`,
+                top: `${ship.y * 10}%`,
+                width: `${(ship.horizontal ? ship.size : 1) * 10}%`,
+                height: `${(ship.horizontal ? 1 : ship.size) * 10}%`,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       {cells}
     </div>
   );

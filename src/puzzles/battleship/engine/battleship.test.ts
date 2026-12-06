@@ -5,6 +5,7 @@ import {
   BOARD_SIZE,
   SHIP_SIZES,
   createRng,
+  excludedCells,
   isFleetDestroyed,
   randomFleet,
   resolveShot,
@@ -67,6 +68,37 @@ describe('выстрелы', () => {
 
     const all = fleet.flatMap((ship) => shipCells(ship)).map(([x, y]) => ({ x, y, outcome: 'hit' as const }));
     expect(isFleetDestroyed(fleet, all)).toBe(true);
+  });
+});
+
+describe('зона вокруг потопленного корабля', () => {
+  it('окружает корабль свободными клетками, не трогая попадания', () => {
+    const shots: Shot[] = [
+      { x: 4, y: 4, outcome: 'sunk', cells: [[4, 4]] },
+      { x: 0, y: 0, outcome: 'miss' },
+    ];
+    const cells = excludedCells(shots);
+    expect(cells).toHaveLength(8);
+    expect(cells).not.toContainEqual([0, 0]);
+    expect(cells).toContainEqual([3, 3]);
+    expect(cells).toContainEqual([5, 5]);
+  });
+
+  it('не добавляет клетки за границей поля', () => {
+    const shots: Shot[] = [{ x: 0, y: 0, outcome: 'sunk', cells: [[0, 0]] }];
+    const cells = excludedCells(shots);
+    expect(cells).toHaveLength(3);
+    expect(cells.every(([x, y]) => x >= 0 && y >= 0)).toBe(true);
+  });
+
+  it('кайма двух кораблей не дублируется', () => {
+    const shots: Shot[] = [
+      { x: 0, y: 0, outcome: 'sunk', cells: [[0, 0]] },
+      { x: 2, y: 0, outcome: 'sunk', cells: [[2, 0]] },
+    ];
+    const cells = excludedCells(shots);
+    const keys = cells.map(([x, y]) => `${x}:${y}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
 

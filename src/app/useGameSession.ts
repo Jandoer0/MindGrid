@@ -174,9 +174,10 @@ export function useGameSession(session: LoadedSession, runtime: PuzzleRuntime) {
     });
   }, [buildStored]);
 
+  // Сохраняем сразу после хода: отложенная запись терялась, если игрок
+  // перезагружал страницу раньше срабатывания таймера.
   useEffect(() => {
-    const timeout = window.setTimeout(flush, 350);
-    return () => window.clearTimeout(timeout);
+    flush();
   }, [state.history, state.status, flush]);
 
   useEffect(() => {

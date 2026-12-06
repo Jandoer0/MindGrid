@@ -150,6 +150,31 @@ export function sunkShipCells(shots: readonly Shot[]): Cell[] {
   return cells;
 }
 
+/**
+ * Клетки вокруг потопленных кораблей: там кораблей быть не может.
+ * Это подсказка игроку; правило не запрещает выстрел в такую клетку.
+ */
+export function excludedCells(shots: readonly Shot[]): Cell[] {
+  const taken = cellsSet(shots);
+  const result = new Map<string, Cell>();
+  for (const shot of shots) {
+    if (shot.outcome !== 'sunk' || !shot.cells) continue;
+    for (const [x, y] of shot.cells) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        for (let dy = -1; dy <= 1; dy += 1) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!inBoard(nx, ny)) continue;
+          const cellKey = key(nx, ny);
+          if (taken.has(cellKey) || result.has(cellKey)) continue;
+          result.set(cellKey, [nx, ny]);
+        }
+      }
+    }
+  }
+  return [...result.values()];
+}
+
 /** Какие размеры кораблей ещё не потоплены по данным выстрелов. */
 export function remainingSizes(shots: readonly Shot[]): number[] {
   const sizes = [...SHIP_SIZES];

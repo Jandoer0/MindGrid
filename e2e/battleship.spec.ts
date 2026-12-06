@@ -17,7 +17,8 @@ test('партия с компьютером: выстрелы и сохране
 
   await cells.nth(3).click();
   await expect(page.locator('.bs-board--enemy .bs-mark')).toHaveCount(1);
-  await expect(page.locator('.bs-status')).toContainText('Ваш ход');
+  // Попадание оставляет ход компьютеру: дожидаемся, пока он промахнётся.
+  await expect(page.locator('.bs-status')).toContainText('Ваш ход', { timeout: 20_000 });
 
   await page.reload();
   await expect(page.locator('.bs-battle')).toBeVisible();
@@ -52,9 +53,23 @@ test('онлайн-матч сводит двух игроков и переда
   const waiter = shooter === a ? b : a;
   expect(statusA.includes('Ваш ход') || statusB.includes('Ваш ход')).toBe(true);
 
-  await shooter.locator('.bs-board--enemy button').first().click();
+  const shotCell = shooter.locator('.bs-board--enemy button').first();
+  await shotCell.click();
   await expect(shooter.locator('.bs-board--enemy .bs-mark')).toHaveCount(1);
-  await expect(waiter.locator('.bs-status')).toContainText('Ваш ход', { timeout: 15_000 });
+  // Выстрел виден сопернику на его поле.
+  await expect(waiter.locator('.bs-board--own .bs-mark')).toHaveCount(1, { timeout: 20_000 });
+
+  // Попадание оставляет ход, промах передаёт его — по правилам игры.
+  const wasHit = await shotCell.evaluate(
+    (element) =>
+      element.classList.contains('bs-cell--hit') ||
+      element.classList.contains('bs-cell--sunk'),
+  );
+  if (wasHit) {
+    await expect(shooter.locator('.bs-status')).toContainText('Ваш ход');
+  } else {
+    await expect(waiter.locator('.bs-status')).toContainText('Ваш ход', { timeout: 20_000 });
+  }
 
   await contextA.close();
   await contextB.close();
