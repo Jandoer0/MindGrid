@@ -500,6 +500,14 @@
   min-height: 44px;
 }
 
+/* Одна кнопка в панели: компактная пилюля по центру, а не пустая карточка. */
+.game-toolbar:has(> .tool-button:only-child) {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+  border-radius: 16px;
+}
+
 .tool-button:hover:not(:disabled) {
   background: var(--surface-2);
 }
