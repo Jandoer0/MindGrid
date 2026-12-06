@@ -16,8 +16,7 @@ export const battleshipMeta: PuzzleMeta = {
     'Побеждает тот, кто первым потопит весь флот противника.',
   ],
   tools: { hint: true, undo: false, redo: false, reset: false },
-  hintLine:
-    'Стреляйте по полю противника. Крест — попадание, точка — промах, обведённый корабль — потоплен.',
+  hintLine: null,
   winTitle: 'Флот противника уничтожен',
   winSubtitle: 'Все десять кораблей на дне.',
 };

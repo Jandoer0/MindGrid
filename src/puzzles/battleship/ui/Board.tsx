@@ -53,13 +53,15 @@ export function Board({
       const classes = ['bs-cell'];
       if (variant === 'own') classes.push('bs-cell--own');
       if (shipCellSet.has(cellKey)) classes.push('bs-cell--ship');
-      if (shot) classes.push(`bs-cell--${shot.outcome}`);
-      if (sunkSet.has(cellKey)) classes.push('bs-cell--sunk');
+      if (shot) {
+        // Все клетки потопленного корабля выглядят одинаково, даже если
+        // первые попадания были отмечены как «hit».
+        classes.push(sunkSet.has(cellKey) ? 'bs-cell--sunk' : `bs-cell--${shot.outcome}`);
+      }
       if (excludedSet.has(cellKey) && !shot) classes.push('bs-cell--excluded');
       if (hint && hint.x === x && hint.y === y) classes.push('bs-cell--hint');
 
-      const mark =
-        shot?.outcome === 'miss' ? '·' : shot ? '×' : null;
+      const mark = shot?.outcome === 'miss' ? 'miss' : shot ? 'hit' : null;
       const stateLabel = shot
         ? shot.outcome === 'miss'
           ? 'мимо'
@@ -82,8 +84,8 @@ export function Board({
             onClick={() => onCell(x, y)}
           >
             {mark ? (
-              <span className="bs-mark" aria-hidden="true">
-                {mark}
+              <span className={`bs-mark bs-mark--${mark}`} aria-hidden="true">
+                {mark === 'hit' ? '×' : null}
               </span>
             ) : null}
           </button>,
@@ -92,8 +94,8 @@ export function Board({
         cells.push(
           <div key={cellKey} className={classes.join(' ')} aria-label={accessible} role="gridcell">
             {mark ? (
-              <span className="bs-mark" aria-hidden="true">
-                {mark}
+              <span className={`bs-mark bs-mark--${mark}`} aria-hidden="true">
+                {mark === 'hit' ? '×' : null}
               </span>
             ) : null}
           </div>,
@@ -101,6 +103,29 @@ export function Board({
       }
     }
   }
+
+  // Потопленные корабли рисуем цельным корпусом: иначе каждая клетка
+  // выглядит отдельной рамкой. На своём поле корабли уже известны.
+  const destroyedShapes = showShips
+    ? []
+    : shots
+        .filter((shot) => shot.cells && shot.cells.length > 0)
+        .map((shot) => {
+          const cells = shot.cells ?? [];
+          const xs = cells.map(([x]) => x);
+          const ys = cells.map(([, y]) => y);
+          const x = Math.min(...xs);
+          const y = Math.min(...ys);
+          const width = Math.max(...xs) - x + 1;
+          const height = Math.max(...ys) - y + 1;
+          return {
+            x,
+            y,
+            size: Math.max(width, height),
+            horizontal: width >= height,
+            horizontalKey: `sunk-${shot.x}:${shot.y}`,
+          };
+        });
 
   return (
     <div className={`bs-board bs-board--${variant}`} role="grid" aria-label={label}>
@@ -110,6 +135,22 @@ export function Board({
             <span
               key={'id' in ship && typeof ship.id === 'string' ? ship.id : `${ship.x}:${ship.y}`}
               className="bs-ship"
+              style={{
+                left: `${ship.x * 10}%`,
+                top: `${ship.y * 10}%`,
+                width: `${(ship.horizontal ? ship.size : 1) * 10}%`,
+                height: `${(ship.horizontal ? 1 : ship.size) * 10}%`,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+      {destroyedShapes.length > 0 ? (
+        <div className="bs-ships" aria-hidden="true">
+          {destroyedShapes.map((ship) => (
+            <span
+              key={ship.horizontalKey}
+              className="bs-ship bs-ship--sunk"
               style={{
                 left: `${ship.x * 10}%`,
                 top: `${ship.y * 10}%`,

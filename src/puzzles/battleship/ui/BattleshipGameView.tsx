@@ -59,9 +59,7 @@ export function BattleshipGameView({
       <div className="bs-field">
         <div className="bs-field-head">
           <h2>Поле противника</h2>
-          <span>
-            Потоплено {sunkByYou} из 10
-          </span>
+          <span>Кораблей: {10 - sunkByYou} из 10</span>
         </div>
         <Board
           label="Поле противника"
@@ -75,7 +73,7 @@ export function BattleshipGameView({
       <div className="bs-field bs-field--own">
         <div className="bs-field-head">
           <h2>Ваш флот</h2>
-          <span>Потеряно {lostShips} из 10</span>
+          <span>Кораблей: {10 - lostShips} из 10</span>
         </div>
         <Board
           label="Ваше поле"

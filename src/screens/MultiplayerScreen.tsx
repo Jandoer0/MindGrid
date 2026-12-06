@@ -246,9 +246,9 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
         <div className="bs-battle">
           <div className="bs-field">
             <div className="bs-field-head">
-              <h2>Поле соперника · {match.opponentNick}</h2>
+              <h2>Поле соперника</h2>
               <span>
-                Потоплено {match.yourShots.filter((shot) => shot.outcome === 'sunk').length} из 10
+                Кораблей: {10 - match.yourShots.filter((shot) => shot.outcome === 'sunk').length} из 10
               </span>
             </div>
             <Board
@@ -262,7 +262,7 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
           <div className="bs-field bs-field--own">
             <div className="bs-field-head">
               <h2>Ваш флот</h2>
-              <span>Потеряно {match.sunkYourShips.length} из 10</span>
+              <span>Кораблей: {10 - match.sunkYourShips.length} из 10</span>
             </div>
             <Board
               label="Ваше поле"
