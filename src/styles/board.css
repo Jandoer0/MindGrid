@@ -703,11 +703,12 @@ button.bs-cell:not(:disabled):active {
   grid-template-rows: repeat(8, 1fr);
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 14px;
+  container-type: inline-size;
+  border-radius: 10px;
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  background: var(--field);
-  box-shadow: inset 0 1px color-mix(in srgb, white 22%, transparent);
+  border: 1px solid var(--chess-square-edge);
+  background: var(--chess-square-dark);
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--chess-square-edge) 90%, transparent);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -731,43 +732,69 @@ button.bs-cell:not(:disabled):active {
 }
 
 .chess-square--light {
-  background: color-mix(in srgb, var(--surface) 74%, var(--field));
+  background: var(--chess-square-light);
 }
 
 .chess-square--dark {
-  background: color-mix(in srgb, var(--rect-4) 58%, var(--field));
+  background: var(--chess-square-dark);
 }
 
+/* Как на референсе: последний ход и выбор подсвечиваются оливковым. */
 .chess-square.is-last {
-  box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 100px var(--chess-last);
 }
 
 .chess-square.is-selected {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 100px var(--chess-selected);
 }
 
 .chess-square.is-check {
-  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--danger) 78%, transparent);
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--danger) 92%, transparent) 12%,
+    color-mix(in srgb, var(--danger) 55%, transparent) 44%,
+    transparent 72%
+  );
 }
 
 .chess-piece {
-  font-size: clamp(18px, 8.4vw, 40px);
+  font-size: clamp(20px, 9.8vw, 44px);
+  font-size: 9.8cqw;
   line-height: 1;
   pointer-events: none;
   text-align: center;
 }
 
-/* Белые — контурные символы с плотной обводкой, чёрные — залитые:
-   фигуры различаются формой, а не только цветом. */
+/* Светлые фигуры — белая заливка с тёмным контуром, тёмные — сплошная заливка. */
 .chess-piece--w {
-  color: var(--text);
-  opacity: 0.92;
-  font-weight: 400;
+  color: var(--chess-piece-white);
+  -webkit-text-stroke: 0.16em var(--chess-piece-outline);
+  paint-order: stroke fill;
 }
 
 .chess-piece--b {
-  color: var(--text);
-  text-shadow: 0 1px 1px color-mix(in srgb, var(--surface) 55%, transparent);
+  color: var(--chess-piece-black);
+  -webkit-text-stroke: 0.02em color-mix(in srgb, var(--chess-square-light) 45%, transparent);
+  paint-order: stroke fill;
+}
+
+.chess-coord {
+  position: absolute;
+  font-size: clamp(9px, 2.9cqw, 13px);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--chess-coord);
+  pointer-events: none;
+}
+
+.chess-coord--file {
+  right: 3px;
+  bottom: 2px;
+}
+
+.chess-coord--rank {
+  left: 3px;
+  top: 2px;
 }
 
 .chess-flying {
@@ -790,18 +817,18 @@ button.bs-cell:not(:disabled):active {
 
 .chess-target {
   position: absolute;
-  width: 26%;
+  width: 28%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--chess-move-dot);
   pointer-events: none;
 }
 
 .chess-square.is-target:has(.chess-piece) .chess-target {
-  width: 78%;
-  height: 78%;
+  width: 82%;
+  height: 82%;
   background: transparent;
-  border: 3px solid color-mix(in srgb, var(--accent) 66%, transparent);
+  border: 4px solid var(--chess-move-dot);
 }
 
 /* Трофеи: сверху справа — срубленные мной фигуры противника,
@@ -935,11 +962,11 @@ button.bs-cell:not(:disabled):active {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--surface) 74%, var(--field));
+  background: var(--chess-square-light);
 }
 
 .chess-preview-square--dark {
-  background: color-mix(in srgb, var(--rect-4) 58%, var(--field));
+  background: var(--chess-square-dark);
 }
 
 .chess-preview .chess-piece {

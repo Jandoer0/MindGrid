@@ -5,9 +5,9 @@ export function ChessPreview() {
     { square: 'e6', glyph: '♞', color: 'b' },
     { square: 'g7', glyph: '♜', color: 'b' },
     { square: 'd5', glyph: '♟', color: 'b' },
-    { square: 'd4', glyph: '♙', color: 'w' },
-    { square: 'f4', glyph: '♘', color: 'w' },
-    { square: 'c3', glyph: '♗', color: 'w' },
+    { square: 'd4', glyph: '♟', color: 'w' },
+    { square: 'f4', glyph: '♞', color: 'w' },
+    { square: 'c3', glyph: '♝', color: 'w' },
   ];
   const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
   const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];

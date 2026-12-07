@@ -5,17 +5,11 @@ import type { ChessColor } from '../engine/types';
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'] as const;
 
-/** Белые — контурные символы, чёрные — залитые: фигуры различаются формой, не только цветом. */
-const WHITE_GLYPHS: Record<string, string> = {
-  k: '♔',
-  q: '♕',
-  r: '♖',
-  b: '♗',
-  n: '♘',
-  p: '♙',
-};
-
-const BLACK_GLYPHS: Record<string, string> = {
+/**
+ * Фигуры как на референсе: одинаковые залитые силуэты, белые получают светлую
+ * заливку с тёмным контуром, чёрные — тёмную заливку.
+ */
+const GLYPHS: Record<string, string> = {
   k: '♚',
   q: '♛',
   r: '♜',
@@ -24,9 +18,8 @@ const BLACK_GLYPHS: Record<string, string> = {
   p: '♟',
 };
 
-export function pieceGlyph(type: string, color: ChessColor): string {
-  const table = color === 'w' ? WHITE_GLYPHS : BLACK_GLYPHS;
-  return table[type] ?? table['p'] ?? '';
+export function pieceGlyph(type: string): string {
+  return GLYPHS[type] ?? GLYPHS['p'] ?? '';
 }
 
 const PIECE_TITLES: Record<string, string> = {
@@ -95,7 +88,7 @@ export function ChessBoard({
     setFlight({
       from: lastMove.from,
       to: lastMove.to,
-      glyph: pieceGlyph(piece.type, piece.color),
+      glyph: pieceGlyph(piece.type),
       color: piece.color,
     });
     return undefined;
@@ -159,11 +152,21 @@ export function ChessBoard({
               >
                 {piece && !hidden ? (
                   <span className={`chess-piece chess-piece--${piece.color}`} aria-hidden="true">
-                    {pieceGlyph(piece.type, piece.color)}
+                    {pieceGlyph(piece.type)}
                   </span>
                 ) : null}
                 {targetsSet.has(square) ? (
                   <span className="chess-target" aria-hidden="true" />
+                ) : null}
+                {rowIndex === 7 ? (
+                  <span className="chess-coord chess-coord--file" aria-hidden="true">
+                    {file}
+                  </span>
+                ) : null}
+                {columnIndex === 0 ? (
+                  <span className="chess-coord chess-coord--rank" aria-hidden="true">
+                    {rank}
+                  </span>
                 ) : null}
               </button>
             );

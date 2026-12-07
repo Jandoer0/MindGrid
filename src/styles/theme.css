@@ -19,6 +19,17 @@
   /* Шкала преимущества в шахматах: белые — акцент, чёрные — «опасность». */
   --chess-white-side: var(--accent);
   --chess-black-side: var(--danger);
+  /* Доска и фигуры: тёплое дерево, как на референсе; значения не зависят от темы. */
+  --chess-square-light: #c9ba9d;
+  --chess-square-dark: #947759;
+  --chess-square-edge: #6f5a41;
+  --chess-last: color-mix(in srgb, #839201 62%, transparent);
+  --chess-selected: color-mix(in srgb, #839201 45%, transparent);
+  --chess-move-dot: color-mix(in srgb, #2c2a27 34%, transparent);
+  --chess-piece-white: #ffffff;
+  --chess-piece-black: #16130f;
+  --chess-piece-outline: #1b1712;
+  --chess-coord: color-mix(in srgb, #4a3a28 78%, transparent);
   --shadow: 0 20px 44px -28px rgba(50, 42, 30, 0.5);
   --radius: 18px;
   --rect-0: #f3cdbd;

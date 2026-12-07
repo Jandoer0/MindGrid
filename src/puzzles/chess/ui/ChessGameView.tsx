@@ -215,7 +215,7 @@ function ChessBoardView({
               className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
               aria-hidden="true"
             >
-              {pieceGlyph(piece[1] ?? 'p', piece[0] === 'w' ? 'w' : 'b')}
+              {pieceGlyph(piece[1] ?? 'p')}
             </span>
           ))}
         </div>
@@ -272,7 +272,7 @@ function ChessBoardView({
             className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
             aria-hidden="true"
           >
-            {pieceGlyph(piece[1] ?? 'p', piece[0] === 'w' ? 'w' : 'b')}
+            {pieceGlyph(piece[1] ?? 'p')}
           </span>
         ))}
       </div>
