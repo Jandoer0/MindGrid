@@ -7,6 +7,7 @@ import { Board } from './Board';
 import { BattleArena } from './BattleArena';
 import { BattleHeader } from './BattleHeader';
 import { FleetPlacer } from './FleetPlacer';
+import { useBattleSounds } from './useBattleSounds';
 
 function readState(definition: unknown, state: unknown): BattleshipState | null {
   try {
@@ -25,6 +26,7 @@ export function BattleshipGameView({
   onHint,
 }: GameViewProps) {
   const parsed = useMemo(() => readState(definition, state), [definition, state]);
+  useBattleSounds(parsed?.playerShots ?? [], parsed?.enemyShots ?? []);
   const enemyShots = parsed?.enemyShots.length ?? 0;
   const enemyTurn = parsed?.phase === 'battle' && parsed.turn === 'enemy';
 

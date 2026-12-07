@@ -3,6 +3,7 @@ import type { AppSettings, ThemePreference } from '../storage/settings';
 interface SettingsScreenProps {
   readonly settings: AppSettings;
   readonly onChange: (theme: ThemePreference) => void;
+  readonly onSoundChange: (enabled: boolean) => void;
 }
 
 const THEMES: { value: ThemePreference; title: string; description: string }[] = [
@@ -11,7 +12,12 @@ const THEMES: { value: ThemePreference; title: string; description: string }[] =
   { value: 'dark', title: 'Тёмная', description: 'Приглушённые пастельные тона' },
 ];
 
-export function SettingsScreen({ settings, onChange }: SettingsScreenProps) {
+const SOUND_OPTIONS: { value: boolean; title: string; description: string }[] = [
+  { value: true, title: 'Включён', description: 'Щелчки, выстрелы, попадания' },
+  { value: false, title: 'Выключен', description: 'Тихая игра без сигналов' },
+];
+
+export function SettingsScreen({ settings, onChange, onSoundChange }: SettingsScreenProps) {
   return (
     <div className="screen settings">
       <header className="screen-header">
@@ -37,6 +43,37 @@ export function SettingsScreen({ settings, onChange }: SettingsScreenProps) {
                 <span className="theme-text">
                   <strong>{theme.title}</strong>
                   <small>{theme.description}</small>
+                </span>
+                <span className="theme-check" aria-hidden="true">
+                  {active ? '✓' : ''}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h2>Звук</h2>
+        <p className="settings-text">
+          Короткие тихие сигналы: нажатия, выстрелы, попадания и уничтожение корабля.
+          Они сообщают о событии, а не изображают его.
+        </p>
+        <div className="theme-options" role="radiogroup" aria-label="Звуковые эффекты">
+          {SOUND_OPTIONS.map((option) => {
+            const active = settings.sound === option.value;
+            return (
+              <button
+                key={option.title}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`theme-option${active ? ' is-active' : ''}`}
+                onClick={() => onSoundChange(option.value)}
+              >
+                <span className="theme-text">
+                  <strong>{option.title}</strong>
+                  <small>{option.description}</small>
                 </span>
                 <span className="theme-check" aria-hidden="true">
                   {active ? '✓' : ''}

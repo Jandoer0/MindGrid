@@ -158,3 +158,21 @@ test('новая сессия создаётся после завершения
   expect(session.status).toBe('playing');
   expect(session.history).toHaveLength(1);
 });
+
+test('настройка звука сохраняется между запусками', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const group = page.getByRole('radiogroup', { name: 'Звуковые эффекты' });
+  await expect(group.getByRole('radio', { name: /Включён/u })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await group.getByRole('radio', { name: /Выключен/u }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(
+    page.getByRole('radiogroup', { name: 'Звуковые эффекты' }).getByRole('radio', {
+      name: /Выключен/u,
+    }),
+  ).toHaveAttribute('aria-checked', 'true');
+});

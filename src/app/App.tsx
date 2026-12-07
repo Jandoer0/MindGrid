@@ -37,6 +37,7 @@ import {
   touchProfile,
   type StoredProfile,
 } from '../storage/profiles';
+import { playClick, setSoundEnabled } from './sound';
 
 export function App() {
   const [entry, setEntry] = useState<ParsedLocation>(() =>
@@ -46,6 +47,7 @@ export function App() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(() => ({
     theme: readThemeHint() ?? DEFAULT_SETTINGS.theme,
+    sound: DEFAULT_SETTINGS.sound,
   }));
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
@@ -182,9 +184,44 @@ export function App() {
     [go],
   );
 
-  const changeTheme = useCallback((theme: ThemePreference) => {
-    setSettings({ theme });
-    saveSettings({ theme }).catch(() => undefined);
+  const changeTheme = useCallback(
+    (theme: ThemePreference) => {
+      setSettings((current) => {
+        const next = { ...current, theme };
+        saveSettings(next).catch(() => undefined);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const changeSound = useCallback((sound: boolean) => {
+    setSettings((current) => {
+      const next = { ...current, sound };
+      saveSettings(next).catch(() => undefined);
+      return next;
+    });
+  }, []);
+
+  // Звук включён/выключен глобально: обработчики событий читают этот флаг.
+  useEffect(() => {
+    setSoundEnabled(settings.sound);
+  }, [settings.sound]);
+
+  // Щелчок для любой кнопки интерфейса; поле боя озвучивает свои жесты само.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const control = target.closest('button, a[href], [role="button"]');
+      if (!control) return;
+      if (control.closest('.bs-board')) return;
+      if (control instanceof HTMLButtonElement && control.disabled) return;
+      if (control.getAttribute('aria-disabled') === 'true') return;
+      playClick();
+    };
+    window.addEventListener('click', onClick);
+    return () => window.removeEventListener('click', onClick);
   }, []);
 
   const startFresh = useCallback(async () => {
@@ -242,7 +279,13 @@ export function App() {
         content = <StatsScreen />;
         break;
       case 'settings':
-        content = <SettingsScreen settings={settings} onChange={changeTheme} />;
+        content = (
+          <SettingsScreen
+            settings={settings}
+            onChange={changeTheme}
+            onSoundChange={changeSound}
+          />
+        );
         break;
       case 'profile':
         content = <ProfileScreen />;

@@ -4,6 +4,8 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export interface AppSettings {
   readonly theme: ThemePreference;
+  /** Короткие звуковые сигналы интерфейса и морского боя. */
+  readonly sound: boolean;
 }
 
 const SETTINGS_KEY = 'app';
@@ -11,7 +13,7 @@ const SETTINGS_KEY = 'app';
 // рендера, иначе тёмная тема начинается со вспышки светлого фона.
 const THEME_HINT_KEY = 'mindgrid.theme';
 
-export const DEFAULT_SETTINGS: AppSettings = { theme: 'system' };
+export const DEFAULT_SETTINGS: AppSettings = { theme: 'system', sound: true };
 
 interface StoredSettings {
   readonly key: string;
@@ -22,10 +24,12 @@ export function normalizeSettings(value: unknown): AppSettings {
   if (typeof value !== 'object' || value === null) return DEFAULT_SETTINGS;
   const data = value as Record<string, unknown>;
   const theme = data['theme'];
+  // Отсутствие поля — старая запись настроек: звук по умолчанию включён.
+  const sound = typeof data['sound'] === 'boolean' ? data['sound'] : DEFAULT_SETTINGS.sound;
   if (theme === 'light' || theme === 'dark' || theme === 'system') {
-    return { theme };
+    return { theme, sound };
   }
-  return DEFAULT_SETTINGS;
+  return { ...DEFAULT_SETTINGS, sound };
 }
 
 export function readThemeHint(): ThemePreference | null {

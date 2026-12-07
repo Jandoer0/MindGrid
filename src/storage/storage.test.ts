@@ -97,10 +97,22 @@ describe('настройки', () => {
     expect(normalizeSettings({ theme: 'neon' })).toEqual(DEFAULT_SETTINGS);
   });
 
-  it('сохраняет и читает тему', async () => {
-    await saveSettings({ theme: 'dark' });
-    expect(await loadSettings()).toEqual({ theme: 'dark' });
-    await saveSettings({ theme: 'system' });
-    expect(await loadSettings()).toEqual({ theme: 'system' });
+  it('включает звук для старых записей без этого поля', () => {
+    expect(normalizeSettings({ theme: 'dark' })).toEqual({ theme: 'dark', sound: true });
+    expect(normalizeSettings({ theme: 'dark', sound: false })).toEqual({
+      theme: 'dark',
+      sound: false,
+    });
+    expect(normalizeSettings({ theme: 'dark', sound: 'no' })).toEqual({
+      theme: 'dark',
+      sound: true,
+    });
+  });
+
+  it('сохраняет и читает тему и звук', async () => {
+    await saveSettings({ theme: 'dark', sound: true });
+    expect(await loadSettings()).toEqual({ theme: 'dark', sound: true });
+    await saveSettings({ theme: 'system', sound: false });
+    expect(await loadSettings()).toEqual({ theme: 'system', sound: false });
   });
 });

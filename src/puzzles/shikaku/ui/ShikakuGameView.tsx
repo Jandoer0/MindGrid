@@ -10,6 +10,7 @@ import {
   type ShikakuMoveReason,
 } from '../engine';
 import type { GameViewProps } from '../../../core/types';
+import { playPlace, playRemove } from '../../../app/sound';
 import { parseDefinition, parseStateWithDefinition } from '../engine/rules';
 
 const REASON_TEXT: Record<ShikakuMoveReason, string> = {
@@ -204,6 +205,7 @@ function ShikakuBoard({
           drag.anchorY < rect.y + rect.height,
       );
       if (existing) {
+        playRemove();
         onMove({ type: 'remove', rect: existing });
         return;
       }
@@ -214,6 +216,7 @@ function ShikakuBoard({
         return;
       }
       onMove({ type: 'add', rect: single });
+      playPlace();
       return;
     }
 
@@ -224,6 +227,7 @@ function ShikakuBoard({
       return;
     }
     onMove({ type: 'add', rect });
+    playPlace();
   };
 
   const cancelDrag = (event: ReactPointerEvent<HTMLDivElement>) => {

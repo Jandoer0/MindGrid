@@ -18,6 +18,8 @@ import { BattleHeader } from '../puzzles/battleship/ui/BattleHeader';
 import type { Ship } from '../puzzles/battleship/engine/types';
 import { FleetPlacer } from '../puzzles/battleship/ui/FleetPlacer';
 import { BattleArena } from '../puzzles/battleship/ui/BattleArena';
+import { useBattleSounds } from '../puzzles/battleship/ui/useBattleSounds';
+import { playError, playLose, playWin } from '../app/sound';
 import { battleshipScore } from '../puzzles/battleship/scoring';
 import { Icon } from '../components/Icons';
 
@@ -135,6 +137,21 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
   }, [stage.kind, profile.token, refresh]);
 
   const match = stage.kind === 'match' ? stage.view : null;
+  useBattleSounds(match?.yourShots ?? [], match?.incomingShots ?? []);
+
+  // Финал матча озвучивается один раз: перерисовки и SSE-события повторяют состояние.
+  const announcedMatch = useRef<string | null>(null);
+  useEffect(() => {
+    if (!match || match.status !== 'finished' || match.cancelled) return;
+    if (announcedMatch.current === match.id) return;
+    announcedMatch.current = match.id;
+    if (match.youWon) playWin();
+    else playLose();
+  }, [match]);
+
+  useEffect(() => {
+    if (notice) playError();
+  }, [notice]);
   const sunkByYou = match
     ? match.yourShots.filter((shot) => shot.outcome === 'sunk').length
     : 0;

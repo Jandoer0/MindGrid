@@ -3,6 +3,7 @@ import { SHIP_SIZES, fleetConflict, randomFleet, shipCells } from '../engine/rul
 import { createRng } from '../engine/rules';
 import type { Ship } from '../engine/types';
 import { Board, cellLabel } from './Board';
+import { playError, playPlace, playRemove } from '../../../app/sound';
 
 interface FleetPlacerProps {
   readonly label: string;
@@ -31,6 +32,7 @@ export function FleetPlacer({ label, busy = false, onReady }: FleetPlacerProps) 
     setError(null);
     const hit = ships.find((ship) => shipCells(ship).some(([cx, cy]) => cx === x && cy === y));
     if (hit) {
+      playRemove();
       setShips(ships.filter((ship) => ship.id !== hit.id));
       const index = Number(hit.id.replace('ship-', ''));
       if (Number.isInteger(index)) setSelected(index);
@@ -40,16 +42,19 @@ export function FleetPlacer({ label, busy = false, onReady }: FleetPlacerProps) 
       ? SHIP_SIZES.findIndex((_, candidate) => !placedIds.has(`ship-${candidate}`))
       : selected;
     if (index < 0) {
+      playError();
       setError('Все корабли уже расставлены');
       return;
     }
     const candidate = makeShip(index, x, y, horizontal);
     const conflict = fleetConflict([...ships, candidate]);
     if (conflict) {
+      playError();
       setError(conflict);
       return;
     }
     const next = [...ships, candidate];
+    playPlace();
     setShips(next);
     const nextIndex = SHIP_SIZES.findIndex((_, candidateIndex) => !next.some((ship) => ship.id === `ship-${candidateIndex}`));
     if (nextIndex >= 0) setSelected(nextIndex);
@@ -58,6 +63,7 @@ export function FleetPlacer({ label, busy = false, onReady }: FleetPlacerProps) 
   const randomize = () => {
     setError(null);
     setShips(randomFleet(createRng((Math.random() * 0xffffffff) >>> 0)));
+    playPlace();
   };
 
   return (

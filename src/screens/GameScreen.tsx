@@ -17,6 +17,7 @@ import { useProfile } from '../app/profile';
 import { reportCompletion } from '../app/sync';
 import { solveScore } from '../core/scoring';
 import { Icon } from '../components/Icons';
+import { playError, playHint, playLose, playPlace, playRemove, playWin } from '../app/sound';
 
 interface GameScreenProps {
   readonly sessionId: string;
@@ -185,6 +186,31 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
     return () => window.clearTimeout(timeout);
   }, [game.message, game.dismissMessage]);
 
+  // Звук события идёт один раз: одинаковые ходы и повторные рендеры не дублируют его.
+  const lastMessage = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game.message) {
+      lastMessage.current = null;
+      return;
+    }
+    if (lastMessage.current === game.message) return;
+    lastMessage.current = game.message;
+    playError();
+  }, [game.message]);
+
+  const hasHint = game.hint !== null;
+  useEffect(() => {
+    if (hasHint) playHint();
+  }, [hasHint]);
+
+  const announcedResult = useRef(false);
+  useEffect(() => {
+    if (!game.justFinished || announcedResult.current) return;
+    announcedResult.current = true;
+    if (won) playWin();
+    else playLose();
+  }, [game.justFinished, won]);
+
   const startNew = async () => {
     if (creating) return;
     setCreating(true);
@@ -308,7 +334,10 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           <button
             type="button"
             className="tool-button"
-            onClick={game.undo}
+            onClick={() => {
+              playRemove();
+              game.undo();
+            }}
             disabled={!game.canUndo}
           >
             <Icon name="undo" />
@@ -319,7 +348,10 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           <button
             type="button"
             className="tool-button"
-            onClick={game.redo}
+            onClick={() => {
+              playPlace();
+              game.redo();
+            }}
             disabled={!game.canRedo}
           >
             <Icon name="redo" />
@@ -327,7 +359,15 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           </button>
         ) : null}
         {tools.reset !== false ? (
-          <button type="button" className="tool-button" onClick={game.reset} disabled={finished}>
+          <button
+            type="button"
+            className="tool-button"
+            onClick={() => {
+              playRemove();
+              game.reset();
+            }}
+            disabled={finished}
+          >
             <Icon name="clear" />
             <span>Очистить</span>
           </button>
