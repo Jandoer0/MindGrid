@@ -85,6 +85,18 @@
 .shikaku-rect--c7 {
   background: var(--rect-7);
 }
+.shikaku-rect--c8 {
+  background: var(--rect-8);
+}
+.shikaku-rect--c9 {
+  background: var(--rect-9);
+}
+.shikaku-rect--c10 {
+  background: var(--rect-10);
+}
+.shikaku-rect--c11 {
+  background: var(--rect-11);
+}
 
 .shikaku-clue-layer {
   z-index: 3;

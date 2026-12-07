@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import {
   checkPlacement,
@@ -12,6 +12,7 @@ import {
 import type { GameViewProps } from '../../../core/types';
 import { playPlace, playRemove } from '../../../app/sound';
 import { parseDefinition, parseStateWithDefinition } from '../engine/rules';
+import { pickRectColor, rectColorKey } from './palette';
 
 const REASON_TEXT: Record<ShikakuMoveReason, string> = {
   'invalid-rect': 'Выделение не распознано',
@@ -23,8 +24,6 @@ const REASON_TEXT: Record<ShikakuMoveReason, string> = {
   'not-found': 'Прямоугольник уже удалён',
   'invalid-move': 'Некорректный ход',
 };
-
-const PALETTE_SIZE = 8;
 
 interface DragState {
   pointerId: number;
@@ -38,18 +37,6 @@ interface DragState {
 interface Preview {
   rect: ShikakuRect;
   valid: boolean;
-}
-
-function paletteIndex(rect: ShikakuRect, definition: ShikakuDefinition): number {
-  const clue = definition.clues.find(
-    (item) =>
-      item.x >= rect.x &&
-      item.x < rect.x + rect.width &&
-      item.y >= rect.y &&
-      item.y < rect.y + rect.height,
-  );
-  if (!clue) return 0;
-  return (clue.value * 3 + clue.x * 5 + clue.y * 7) % PALETTE_SIZE;
 }
 
 function styleForRect(rect: ShikakuRect, width: number, height: number) {
@@ -119,7 +106,19 @@ function ShikakuBoard({
   const boardRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  // Цвет фиксируется за геометрией площади: отмена хода и перерисовка
+  // возвращают её тем же цветом, а удаление не перекрашивает соседей.
+  const rectColorsRef = useRef(new Map<string, number>());
   const { width, height } = definition;
+
+  const rectColors = useMemo(() => {
+    const assigned = rectColorsRef.current;
+    for (const rect of state.rects) {
+      const key = rectColorKey(rect);
+      if (!assigned.has(key)) assigned.set(key, pickRectColor(rect, state.rects, assigned));
+    }
+    return assigned;
+  }, [state.rects]);
 
   const cellFromEvent = useCallback(
     (clientX: number, clientY: number): { x: number; y: number } | null => {
@@ -272,7 +271,7 @@ function ShikakuBoard({
         {state.rects.map((rect, index) => (
           <div
             key={`${rect.x}:${rect.y}:${rect.width}:${rect.height}:${index}`}
-            className={`shikaku-rect shikaku-rect--c${paletteIndex(rect, definition)}`}
+            className={`shikaku-rect shikaku-rect--c${rectColors.get(rectColorKey(rect)) ?? 0}`}
             style={styleForRect(rect, width, height)}
           />
         ))}

@@ -40,6 +40,10 @@
   --rect-5: #f0cdd6;
   --rect-6: #d7e6dc;
   --rect-7: #eadbc8;
+  --rect-8: #e9dfc0;
+  --rect-9: #cdd8e0;
+  --rect-10: #f2d6cf;
+  --rect-11: #dce6c5;
 }
 
 :root[data-theme='dark'] {
@@ -71,6 +75,10 @@
   --rect-5: #664250;
   --rect-6: #465a4e;
   --rect-7: #5c4c3b;
+  --rect-8: #33565a;
+  --rect-9: #566030;
+  --rect-10: #5c3f63;
+  --rect-11: #5f4f2f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -101,5 +109,9 @@
     --rect-5: #664250;
     --rect-6: #465a4e;
     --rect-7: #5c4c3b;
+    --rect-8: #33565a;
+    --rect-9: #566030;
+    --rect-10: #5c3f63;
+    --rect-11: #5f4f2f;
   }
 }
