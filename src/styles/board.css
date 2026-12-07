@@ -345,23 +345,34 @@ button.bs-cell:not(:disabled):active {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
-/* Флоты вровень со статусом у самого поля: справа и слева от него. */
-.bs-status-row {
+/* Остатки флотов и счёт — отдельным рядом с постоянной высотой: перенос значков
+   и смена длины статуса больше не двигают поле. */
+.bs-fleet-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-height: 38px;
+}
+
+.bs-status-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 30px;
 }
 
 .bs-status-slot {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .bs-remainder {
@@ -441,6 +452,7 @@ button.bs-cell:not(:disabled):active {
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .bs-status::before {
@@ -576,7 +588,7 @@ button.bs-cell:not(:disabled):active {
   box-shadow: none;
 }
 
-/* Табло: узкое, как перекидной циферблат — две цифры с риской посередине. */
+/* Табло: две вертикальные плашки постоянного размера, как у перекидных цифр. */
 .bs-score-row {
   display: flex;
   justify-content: center;
@@ -593,15 +605,20 @@ button.bs-cell:not(:disabled):active {
 
 .bs-score-side {
   position: relative;
-  min-width: 24px;
-  padding: 2px 7px;
-  border-radius: 7px;
-  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Размер не зависит от числа цифр: ширина фиксирована, высота больше ширины. */
+  width: 26px;
+  height: 34px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   text-align: center;
-  line-height: 1.15;
+  line-height: 1;
 }
 
 .bs-score-side::after {
@@ -641,6 +658,10 @@ button.bs-cell:not(:disabled):active {
 @media (max-height: 700px) {
   .bs-remainder-cell {
     height: 6px;
+  }
+
+  .bs-fleet-row {
+    min-height: 32px;
   }
 
   .bs-remainder {

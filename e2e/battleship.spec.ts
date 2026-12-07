@@ -133,3 +133,42 @@ test('онлайн-матч сводит двух игроков и переда
   await contextA.close();
   await contextB.close();
 });
+
+test('шапка боя не двигает поле и держит размер плашек счёта', async ({ page }) => {
+  await startComputerGame(page);
+  const board = page.locator('.bs-board--enemy');
+  const cells = board.locator('button');
+  const status = page.locator('.bs-status');
+
+  const tiles = page.locator('.bs-score-side');
+  const enemyTile = await tiles.nth(0).boundingBox();
+  const ownTile = await tiles.nth(1).boundingBox();
+  if (!enemyTile || !ownTile) throw new Error('Плашки счёта не отрисованы');
+  expect(enemyTile.width).toBe(ownTile.width);
+  // Перекидная цифра: выше, чем шире, и размер не зависит от числа.
+  expect(enemyTile.height).toBeGreaterThan(enemyTile.width);
+
+  const boardBox = await board.boundingBox();
+  if (!boardBox) throw new Error('Поле противника не отрисовано');
+
+  // Ищем промах: он передаёт ход противнику и меняет текст статуса.
+  let missed = false;
+  for (let index = 0; index < 100 && !missed; index += 1) {
+    await cells.nth(index).click();
+    missed = await status.evaluate((node) => node.textContent === 'Ход противника');
+  }
+  expect(missed).toBe(true);
+
+  const duringEnemyTurn = await board.boundingBox();
+  expect(duringEnemyTurn?.y).toBe(boardBox.y);
+
+  await expect(status).toContainText('Ваш ход', { timeout: 20_000 });
+  const duringYourTurn = await board.boundingBox();
+  expect(duringYourTurn?.y).toBe(boardBox.y);
+  expect(duringYourTurn?.height).toBe(boardBox.height);
+
+  const afterTiles = page.locator('.bs-score-side');
+  const ownAfter = await afterTiles.nth(1).boundingBox();
+  expect(ownAfter?.width).toBe(ownTile.width);
+  expect(ownAfter?.height).toBe(ownTile.height);
+});
