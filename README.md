@@ -251,7 +251,17 @@ ssh podman-svc 'podman exec caddy caddy reload --config /etc/caddy/Caddyfile'
 npm run deploy
 ```
 
-Скрипт `scripts/deploy.sh` выполняет lint, typecheck, тесты и сборку, проверяет ветку и чистоту дерева, делает push в `main`, ждёт образ с коротким SHA в GHCR, подтягивает `latest`, перезапускает Quadlet, проверяет `/healthz` внутри контейнера и через Caddy. Флаги: `--dry-run`, `SKIP_CHECKS=1`, `SKIP_PUSH=1`, `SKIP_REMOTE=1`. Проверки не нужно запускать отдельно перед `npm run deploy`.
+Скрипт `scripts/deploy.sh` выполняет lint, typecheck, тесты и сборку, проверяет ветку и чистоту дерева, делает push в `main`, ждёт образ с коротким SHA в GHCR, подтягивает основной тег профиля, перезапускает Quadlet, проверяет `/healthz`, API и печатает статус шахматного движка внутри контейнера и через Caddy. Флаги: `--dry-run`, `SKIP_CHECKS=1`, `SKIP_PUSH=1`, `SKIP_REMOTE=1`. Проверки не нужно запускать отдельно перед `npm run deploy`.
+
+Профиль образа выбирается переменной `ENGINE_PROFILE`:
+
+```bash
+npm run deploy                          # Stockfish: теги latest и <sha>
+ENGINE_PROFILE=maia npm run deploy      # Maia-1: теги maia и maia-<sha>
+```
+
+Юнит Quadlet должен указывать на тот же тег, что и деплой (`ghcr.io/jandoer0/mindgrid:latest`
+или `:maia`) и, для Maia, `CHESS_ENGINE=maia` (`deploy/quadlet/*.container`).
 
 На хосте работает `podman-auto-update.timer`: юнит с `AutoUpdate=registry` обновит контейнер и без ручного `podman pull`, но для немедленного выката скрипт делает это сам.
 

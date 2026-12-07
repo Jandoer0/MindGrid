@@ -93,6 +93,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=lc0 /lc0/build/lc0 /opt/maia/lc0
 COPY --from=lc0 /lc0/COPYING /opt/maia/COPYING.lc0
+COPY deploy/licenses/ENGINES-NOTICE.md /opt/maia/NOTICE.md
 COPY --from=maia-weights /weights /opt/maia/weights
 USER node
 ENV CHESS_ENGINE=maia \
