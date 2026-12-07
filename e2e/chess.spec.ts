@@ -22,6 +22,10 @@ test('партия с компьютером: ход, ответ движка и
   const engineReply = moves.first().locator('span').nth(2);
   await expect(engineReply).not.toHaveText('', { timeout: 15_000 });
   await expect(page.locator('.bs-status')).toContainText('Ваш ход');
+  await expect(page.locator('.chess-advantage')).toBeVisible();
+  await expect(page.locator('.chess-trophies--mine')).toHaveCount(1);
+  await expect(page.locator('.chess-trophies--theirs')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Перевернуть' })).toBeVisible();
 
   await page.reload();
   await expect(page.locator('.chess-board')).toBeVisible();

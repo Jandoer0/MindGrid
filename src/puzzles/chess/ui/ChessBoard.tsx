@@ -1,10 +1,21 @@
-import type { Chess } from 'chess.js';
+import { useEffect, useRef, useState } from 'react';
+import type { Chess, Square } from 'chess.js';
 import type { ChessColor } from '../engine/types';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'] as const;
 
-const GLYPHS: Record<string, string> = {
+/** Белые — контурные символы, чёрные — залитые: фигуры различаются формой, не только цветом. */
+const WHITE_GLYPHS: Record<string, string> = {
+  k: '♔',
+  q: '♕',
+  r: '♖',
+  b: '♗',
+  n: '♘',
+  p: '♙',
+};
+
+const BLACK_GLYPHS: Record<string, string> = {
   k: '♚',
   q: '♛',
   r: '♜',
@@ -13,10 +24,9 @@ const GLYPHS: Record<string, string> = {
   p: '♟',
 };
 
-export function squareName(fileIndex: number, rankIndex: number): string {
-  const rank = RANKS[rankIndex];
-  const file = FILES[fileIndex];
-  return `${file ?? 'a'}${rank ?? '1'}`;
+export function pieceGlyph(type: string, color: ChessColor): string {
+  const table = color === 'w' ? WHITE_GLYPHS : BLACK_GLYPHS;
+  return table[type] ?? table['p'] ?? '';
 }
 
 const PIECE_TITLES: Record<string, string> = {
@@ -27,6 +37,9 @@ const PIECE_TITLES: Record<string, string> = {
   n: 'конь',
   p: 'пешка',
 };
+
+/** Сколько миллисекунд длится перелёт фигуры между клетками. */
+const MOVE_ANIMATION_MS = 220;
 
 interface ChessBoardProps {
   readonly position: Chess;
@@ -55,8 +68,52 @@ export function ChessBoard({
   const files = orientation === 'w' ? FILES : [...FILES].reverse();
   const targetsSet = new Set(targets);
 
+  // Перелёт фигуры: показываем её поверх доски от исходной клетки к целевой.
+  const [flight, setFlight] = useState<{
+    readonly from: string;
+    readonly to: string;
+    readonly glyph: string;
+    readonly color: ChessColor;
+    readonly progress: boolean;
+  } | null>(null);
+  const previousMove = useRef<string | null>(null);
+
+  useEffect(() => {
+    const key = lastMove ? `${lastMove.from}-${lastMove.to}` : null;
+    if (!key || key === previousMove.current) {
+      previousMove.current = key;
+      return undefined;
+    }
+    previousMove.current = key;
+    if (!lastMove) return undefined;
+    const piece = position.get(lastMove.to as Square);
+    if (!piece) return undefined;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    if (reduced) return undefined;
+    setFlight({
+      from: lastMove.from,
+      to: lastMove.to,
+      glyph: pieceGlyph(piece.type, piece.color),
+      color: piece.color,
+      progress: false,
+    });
+    const start = window.requestAnimationFrame(() => {
+      setFlight((current) => (current ? { ...current, progress: true } : current));
+    });
+    const timer = window.setTimeout(() => setFlight(null), MOVE_ANIMATION_MS + 40);
+    return () => {
+      window.cancelAnimationFrame(start);
+      window.clearTimeout(timer);
+    };
+  }, [lastMove, position]);
+
+  const flightFrom = flight ? squarePercent(flight.from, orientation) : null;
+  const flightTo = flight ? squarePercent(flight.to, orientation) : null;
+
   return (
-    <div className="chess-board" role="grid" aria-label="Шахматная доска">
+    <div className={`chess-board${flight ? ' is-animating' : ''}`} role="grid" aria-label="Шахматная доска">
       {ranks.map((rank, rowIndex) => (
         <div className="chess-row" role="row" key={rank}>
           {files.map((file, columnIndex) => {
@@ -73,6 +130,7 @@ export function ChessBoard({
               classes.push('is-last');
             }
             if (checkSquare === square) classes.push('is-check');
+            const hidden = flight !== null && flight.to === square;
             return (
               <button
                 key={square}
@@ -83,9 +141,9 @@ export function ChessBoard({
                 aria-label={piece ? `${square}, ${PIECE_TITLES[piece.type]} ${piece.color === 'w' ? 'белых' : 'чёрных'}` : square}
                 onClick={() => onSquare(square)}
               >
-                {piece ? (
+                {piece && !hidden ? (
                   <span className={`chess-piece chess-piece--${piece.color}`} aria-hidden="true">
-                    {GLYPHS[piece.type]}
+                    {pieceGlyph(piece.type, piece.color)}
                   </span>
                 ) : null}
                 {targetsSet.has(square) ? (
@@ -96,10 +154,35 @@ export function ChessBoard({
           })}
         </div>
       ))}
+
+      {flight && flightFrom && flightTo ? (
+        <span
+          className={`chess-flying chess-piece chess-piece--${flight.color}`}
+          style={{
+            left: `${flight.progress ? flightTo.left : flightFrom.left}%`,
+            top: `${flight.progress ? flightTo.top : flightFrom.top}%`,
+            transitionDuration: `${MOVE_ANIMATION_MS}ms`,
+          }}
+          aria-hidden="true"
+        >
+          {flight.glyph}
+        </span>
+      ) : null}
     </div>
   );
 }
 
 function fileIndex(file: string): number {
   return FILES.indexOf(file as (typeof FILES)[number]);
+}
+
+/** Координаты клетки в процентах от размера доски с учётом ориентации. */
+function squarePercent(square: string, orientation: ChessColor): { left: number; top: number } {
+  const file = square[0] ?? 'a';
+  const rank = Number(square[1] ?? '1');
+  const column = fileIndex(file);
+  const row = 8 - rank;
+  const shownColumn = orientation === 'w' ? column : 7 - column;
+  const shownRow = orientation === 'w' ? row : 7 - row;
+  return { left: shownColumn * 12.5, top: shownRow * 12.5 };
 }

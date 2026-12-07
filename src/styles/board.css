@@ -692,10 +692,13 @@ button.bs-cell:not(:disabled):active {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex: 0 0 auto;
 }
 
 .chess-board {
+  position: relative;
   display: grid;
+  flex: 0 0 auto;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
   width: 100%;
@@ -754,16 +757,37 @@ button.bs-cell:not(:disabled):active {
   text-align: center;
 }
 
+/* Белые — контурные символы с плотной обводкой, чёрные — залитые:
+   фигуры различаются формой, а не только цветом. */
 .chess-piece--w {
-  color: #fffdfa;
-  text-shadow:
-    0 0 1px color-mix(in srgb, var(--text) 85%, transparent),
-    0 1px 2px color-mix(in srgb, var(--text) 40%, transparent);
+  color: var(--text);
+  opacity: 0.92;
+  font-weight: 400;
 }
 
 .chess-piece--b {
   color: var(--text);
   text-shadow: 0 1px 1px color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.chess-flying {
+  position: absolute;
+  z-index: 5;
+  width: 12.5%;
+  height: 12.5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition-property: left, top;
+  transition-timing-function: cubic-bezier(0.3, 0.7, 0.3, 1);
+  will-change: left, top;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chess-flying {
+    display: none;
+  }
 }
 
 .chess-target {
@@ -782,21 +806,64 @@ button.bs-cell:not(:disabled):active {
   border: 3px solid color-mix(in srgb, var(--accent) 66%, transparent);
 }
 
-.chess-captured {
+/* Трофеи: сверху справа — срубленные мной фигуры противника,
+   снизу слева — фигуры, которые противник срубил у меня. */
+.chess-trophies {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1px;
+  gap: 0;
   min-height: 20px;
+  max-width: 60%;
 }
 
-.chess-captured .chess-piece {
+.chess-trophies--mine {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.chess-trophies--theirs {
+  justify-content: flex-start;
+}
+
+.chess-trophies .chess-piece {
   font-size: 16px;
+  line-height: 1;
 }
 
-.chess-captured-empty {
-  font-size: 11.5px;
-  color: var(--muted);
+/* Шкала перевеса: белая часть — белые, тёмная — чёрные. */
+.chess-advantage {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.chess-advantage-white {
+  height: 100%;
+  background: #fffdfa;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line-strong) 90%, transparent);
+}
+
+.chess-advantage-black {
+  height: 100%;
+  background: var(--text);
+}
+
+.chess-advantage-mark {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
 .chess-actions {
@@ -804,6 +871,7 @@ button.bs-cell:not(:disabled):active {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
 }
 
 .chess-hintline {

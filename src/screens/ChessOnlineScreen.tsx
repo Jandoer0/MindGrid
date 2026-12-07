@@ -14,7 +14,9 @@ import {
 import { playDraw, playHit, playLose, playPlace, playWin } from '../app/sound';
 import type { Square } from 'chess.js';
 import { positionAfter } from '../puzzles/chess/engine/position';
-import { ChessBoard } from '../puzzles/chess/ui/ChessBoard';
+import { AdvantageBar } from '../puzzles/chess/ui/AdvantageBar';
+import { ChessBoard, pieceGlyph } from '../puzzles/chess/ui/ChessBoard';
+import { capturedOf, materialBalance } from '../puzzles/chess/ui/material';
 import { Icon } from '../components/Icons';
 
 interface ChessOnlineScreenProps {
@@ -30,6 +32,8 @@ type Stage =
 
 const SEARCH_POLL_MS = 2500;
 const SEARCH_TIMEOUT_MS = 120_000;
+/** Ход соперника приходит мгновенно; пауза даёт заметить смену позиции. */
+const OPPONENT_MOVE_DELAY_MS = 350;
 
 function errorText(error: unknown): string {
   if (error instanceof ApiError) {
@@ -48,11 +52,20 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
   const [flipped, setFlipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const applied = useRef<{ id: string; version: number } | null>(null);
+  const stageViewRef = useRef<ChessMatchView | null>(null);
   const announced = useRef<{ id: string; moves: number }>({ id: '', moves: 0 });
 
   const applyView = useCallback((view: ChessMatchView) => {
     const previous = applied.current;
     if (previous && previous.id === view.id && view.version < previous.version) return;
+    const currentMoves =
+      stageViewRef.current?.id === view.id ? stageViewRef.current.moves.length : 0;
+    // Ход соперника показываем с паузой, чтобы его не проглатывал взгляд.
+    if (view.id === previous?.id && view.moves.length > currentMoves) {
+      applied.current = { id: view.id, version: view.version };
+      window.setTimeout(() => setStage({ kind: 'match', view }), OPPONENT_MOVE_DELAY_MS);
+      return;
+    }
     applied.current = { id: view.id, version: view.version };
     setStage({ kind: 'match', view });
   }, []);
@@ -128,6 +141,7 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
   }, [stage.kind, profile.token, refresh]);
 
   const match = stage.kind === 'match' ? stage.view : null;
+  stageViewRef.current = match;
   const matchId = match?.id ?? null;
   const finished = match?.status === 'finished';
 
@@ -309,13 +323,17 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
                   ? 'Ваш ход'
                   : 'Ход соперника'}
             </p>
-            <button
-              type="button"
-              className="button button--small button--ghost"
-              onClick={() => setFlipped((value) => !value)}
-            >
-              Перевернуть
-            </button>
+            <div className="chess-trophies chess-trophies--mine" aria-label="Мои трофеи">
+              {capturedOf(board, match.yourColor === 'w' ? 'b' : 'w').map((piece, index) => (
+                <span
+                  key={`mine-${piece}-${index}`}
+                  className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
+                  aria-hidden="true"
+                >
+                  {pieceGlyph(piece[1] ?? 'p', piece[0] === 'w' ? 'w' : 'b')}
+                </span>
+              ))}
+            </div>
           </div>
 
           <p className="online-opponent">
@@ -334,6 +352,8 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
             disabled={!match.yourTurn || finished || busy}
             onSquare={onSquare}
           />
+
+          <AdvantageBar balance={materialBalance(board)} orientation={orientation} />
 
           <div className="chess-actions">
             {!finished ? (
@@ -364,6 +384,25 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
                 В каталог
               </button>
             )}
+            <button
+              type="button"
+              className="button button--small button--ghost"
+              onClick={() => setFlipped((value) => !value)}
+            >
+              Перевернуть
+            </button>
+          </div>
+
+          <div className="chess-trophies chess-trophies--theirs" aria-label="Трофеи противника">
+            {capturedOf(board, match.yourColor).map((piece, index) => (
+              <span
+                key={`theirs-${piece}-${index}`}
+                className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
+                aria-hidden="true"
+              >
+                {pieceGlyph(piece[1] ?? 'p', piece[0] === 'w' ? 'w' : 'b')}
+              </span>
+            ))}
           </div>
 
           {match.incomingDrawOffer && !finished ? (

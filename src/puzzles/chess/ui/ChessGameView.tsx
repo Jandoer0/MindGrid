@@ -9,7 +9,11 @@ import { chessEngine } from '../engine';
 import { positionAfter, sideToMove } from '../engine/position';
 import type { ChessMove, ChessState, PromotionPiece } from '../engine/types';
 import { chessMeta } from '../meta';
-import { ChessBoard } from './ChessBoard';
+import { AdvantageBar } from './AdvantageBar';
+import { ChessBoard, pieceGlyph } from './ChessBoard';
+import { capturedOf, materialBalance } from './material';
+
+const OPPONENT_MOVE_DELAY_MS = 350;
 
 const PROMOTIONS: { piece: PromotionPiece; title: string }[] = [
   { piece: 'q', title: 'Ферзь' },
@@ -17,20 +21,6 @@ const PROMOTIONS: { piece: PromotionPiece; title: string }[] = [
   { piece: 'b', title: 'Слон' },
   { piece: 'n', title: 'Конь' },
 ];
-
-const PIECE_GLYPHS: Record<string, string> = {
-  p: '♟',
-  r: '♜',
-  n: '♞',
-  b: '♝',
-  q: '♛',
-  k: '♚',
-};
-
-const INITIAL_COUNTS: Record<string, number> = {
-  wp: 8, wr: 2, wn: 2, wb: 2, wq: 1, wk: 1,
-  bp: 8, br: 2, bn: 2, bb: 2, bq: 1, bk: 1,
-};
 
 function readState(definition: unknown, state: unknown): ChessState | null {
   try {
@@ -47,27 +37,6 @@ function errorText(error: unknown): string {
     return error.message;
   }
   return 'Нет связи с сервером. Нажмите «Повторить».';
-}
-
-/** Взятые фигуры: разница между начальным составом и текущей позицией. */
-function capturedPieces(position: Chess): string[] {
-  const current: Record<string, number> = {};
-  for (const row of position.board()) {
-    for (const cell of row) {
-      if (!cell) continue;
-      const key = `${cell.color}${cell.type}`;
-      current[key] = (current[key] ?? 0) + 1;
-    }
-  }
-  const captured: string[] = [];
-  for (const [key, initial] of Object.entries(INITIAL_COUNTS)) {
-    const missing = initial - (current[key] ?? 0);
-    const side = key[0] === 'w' ? 'b' : 'w';
-    for (let index = 0; index < Math.max(0, missing); index += 1) {
-      captured.push(`${side}${key[1]}`);
-    }
-  }
-  return captured;
 }
 
 function findKing(position: Chess): string | null {
@@ -132,13 +101,18 @@ function ChessBoardView({
     inFlight.current = true;
     setThinking(true);
     setEngineError(null);
+    const startedAt = Date.now();
     requestEngineMove({
       token: profile.token,
       moves: state.moves,
       color: state.playerColor,
       difficulty: state.difficulty,
     })
-      .then((reply) => onMove({ type: 'engine-move', uci: reply.uci }))
+      .then((reply) => {
+        // Короткая пауза: ответ движка приходит быстрее, чем глаз успевает заметить ход.
+        const wait = Math.max(0, OPPONENT_MOVE_DELAY_MS - (Date.now() - startedAt));
+        window.setTimeout(() => onMove({ type: 'engine-move', uci: reply.uci }), wait);
+      })
       .catch((error: unknown) => {
         setEngineError(errorText(error));
         onInvalidMove?.(errorText(error));
@@ -203,7 +177,11 @@ function ChessBoardView({
     rows[rowIndex] = row;
   }
 
-  const captured = capturedPieces(position);
+  const opponentColor = state.playerColor === 'w' ? 'b' : 'w';
+  // Мои трофеи — фигуры противника, которые я срубил; внизу — мои потери.
+  const myTrophies = capturedOf(position, opponentColor);
+  const theirTrophies = capturedOf(position, state.playerColor);
+  const balance = materialBalance(position);
   const statusText =
     state.status === 'lost'
       ? 'Мат. Партия проиграна'
@@ -223,13 +201,17 @@ function ChessBoardView({
         <p className="bs-status" aria-live="polite" data-turn={playerTurn ? 'you' : 'enemy'}>
           {statusText}
         </p>
-        <button
-          type="button"
-          className="button button--small button--ghost"
-          onClick={() => setFlipped((value) => !value)}
-        >
-          Перевернуть
-        </button>
+        <div className="chess-trophies chess-trophies--mine" aria-label="Мои трофеи">
+          {myTrophies.map((piece, index) => (
+            <span
+              key={`mine-${piece}-${index}`}
+              className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
+              aria-hidden="true"
+            >
+              {pieceGlyph(piece[1] ?? 'p', piece[0] === 'w' ? 'w' : 'b')}
+            </span>
+          ))}
+        </div>
       </div>
 
       <ChessBoard
@@ -243,21 +225,7 @@ function ChessBoardView({
         onSquare={onSquare}
       />
 
-      <div className="chess-captured" aria-label="Взятые фигуры">
-        {captured.length === 0 ? (
-          <span className="chess-captured-empty">Взятых фигур нет</span>
-        ) : (
-          captured.map((piece, index) => (
-            <span
-              key={`${piece}-${index}`}
-              className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
-              aria-hidden="true"
-            >
-              {PIECE_GLYPHS[piece[1] ?? 'p']}
-            </span>
-          ))
-        )}
-      </div>
+      <AdvantageBar balance={balance} orientation={orientation} />
 
       <div className="chess-actions">
         <button
@@ -267,6 +235,13 @@ function ChessBoardView({
           onClick={() => onMove({ type: 'resign' })}
         >
           Сдаться
+        </button>
+        <button
+          type="button"
+          className="button button--small button--ghost"
+          onClick={() => setFlipped((value) => !value)}
+        >
+          Перевернуть
         </button>
         {engineError ? (
           <button
@@ -281,6 +256,18 @@ function ChessBoardView({
           {state.playerColor === 'w' ? 'Белые' : 'Чёрные'} ·{' '}
           {difficultyLabel(chessMeta, state.difficulty)}
         </span>
+      </div>
+
+      <div className="chess-trophies chess-trophies--theirs" aria-label="Трофеи противника">
+        {theirTrophies.map((piece, index) => (
+          <span
+            key={`theirs-${piece}-${index}`}
+            className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
+            aria-hidden="true"
+          >
+            {pieceGlyph(piece[1] ?? 'p', piece[0] === 'w' ? 'w' : 'b')}
+          </span>
+        ))}
       </div>
 
       {promotion ? (
