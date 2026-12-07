@@ -1,5 +1,5 @@
 [Unit]
-Description=MindGrid — головоломки и морской бой (статика + API)
+Description=MindGrid — головоломки, морской бой и шахматы (статика + API)
 After=network-online.target
 Wants=network-online.target
 
@@ -9,7 +9,14 @@ ContainerName=mindgrid
 Network=services-net.network
 AutoUpdate=registry
 Volume=mindgrid-data:/data
-HealthCmd=wget -qO- http://127.0.0.1:8080/healthz
+# Шахматный движок: stockfish по умолчанию, maia — на домашнем сервере с GPU.
+Environment=CHESS_ENGINE=stockfish
+Environment=STOCKFISH_THREADS=1
+Environment=STOCKFISH_HASH_MB=64
+Environment=CHESS_POOL_SIZE=4
+Environment=CHESS_QUEUE_LIMIT=32
+Environment=CHESS_MOVE_TIMEOUT_MS=4000
+HealthCmd=node -e "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 HealthInterval=30s
 HealthTimeout=5s
 HealthRetries=3

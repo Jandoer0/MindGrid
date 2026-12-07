@@ -19,11 +19,13 @@ export function readEngineConfig(env = process.env) {
     name: env['CHESS_ENGINE'] ?? 'stockfish',
     stockfish: {
       bin: env['STOCKFISH_BIN'] ?? '/usr/games/stockfish',
-      threads: numberFromEnv(env, 'STOCKFISH_THREADS', 2),
-      hashMb: numberFromEnv(env, 'STOCKFISH_HASH_MB', 128),
+      // Один поток на процесс: несколько процессов на 8 vCPU дают меньшую задержку,
+      // чем один процесс с несколькими потоками (замеры в docs/chess-load.md).
+      threads: numberFromEnv(env, 'STOCKFISH_THREADS', 1),
+      hashMb: numberFromEnv(env, 'STOCKFISH_HASH_MB', 64),
     },
     pool: {
-      size: numberFromEnv(env, 'CHESS_POOL_SIZE', 1),
+      size: numberFromEnv(env, 'CHESS_POOL_SIZE', 4),
       queueLimit: numberFromEnv(env, 'CHESS_QUEUE_LIMIT', 32),
       timeoutMs: numberFromEnv(env, 'CHESS_MOVE_TIMEOUT_MS', 4000),
     },

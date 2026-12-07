@@ -81,8 +81,9 @@ if [ "$DRY_RUN" = "1" ]; then
   remote podman pull "$IMAGE:latest"
   remote systemctl --user restart "$CONTAINER"
   remote "systemctl --user is-active $CONTAINER"
-  remote "podman exec $CONTAINER wget -qO- http://127.0.0.1:8080/healthz"
-  remote "podman exec $CONTAINER wget -qO- 'http://127.0.0.1:8080/api/leaderboard?game=battleship'"
+  remote "podman exec $CONTAINER node -e \"fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""
+  remote "podman exec $CONTAINER node -e \"fetch('http://127.0.0.1:8080/api/leaderboard?game=battleship').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""
+  remote "podman exec $CONTAINER node -e \"fetch('http://127.0.0.1:8080/api/engine/status').then((r) => r.text()).then((t) => console.log(t))\""
   remote "curl -sk -o /dev/null -w '%{http_code}' --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/healthz"
   remote "podman inspect $CONTAINER --format '{{.ImageName}} {{index .Config.Labels \"org.opencontainers.image.version\"}}'"
   remote "podman image inspect $IMAGE:$SHA --format '{{.Id}}'"
@@ -112,7 +113,7 @@ remote "systemctl --user is-active '$CONTAINER'"
 echo '== Health-check =='
 health=0
 for _ in $(seq 1 15); do
-  if ssh "$REMOTE" "podman exec '$CONTAINER' wget -qO- http://127.0.0.1:8080/healthz" >/dev/null 2>&1; then
+  if ssh "$REMOTE" "podman exec '$CONTAINER' node -e \"fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"" >/dev/null 2>&1; then
     health=1
     break
   fi
@@ -126,7 +127,7 @@ echo 'healthz: ok'
 
 api_ready=0
 for _ in $(seq 1 15); do
-  if ssh "$REMOTE" "podman exec '$CONTAINER' wget -qO- 'http://127.0.0.1:8080/api/leaderboard?game=battleship'" >/dev/null 2>&1; then
+  if ssh "$REMOTE" "podman exec '$CONTAINER' node -e \"fetch('http://127.0.0.1:8080/api/leaderboard?game=battleship').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"" >/dev/null 2>&1; then
     api_ready=1
     break
   fi
@@ -137,6 +138,9 @@ if [ "$api_ready" != "1" ]; then
   exit 1
 fi
 echo 'api: ok'
+
+engine="$(ssh "$REMOTE" "podman exec '$CONTAINER' node -e \"fetch('http://127.0.0.1:8080/api/engine/status').then((r) => r.text()).then((t) => process.stdout.write(t))\"" 2>/dev/null || true)"
+echo "engine: ${engine:-нет ответа}"
 
 status="000"
 for _ in $(seq 1 5); do
