@@ -18,10 +18,11 @@
 | Stockfish | GPL-3.0; в Debian 13 доступен пакет `stockfish` 17 (bookworm — 15.1). Сборка под generic x86-64, работает на Sandy Bridge |
 | Лицензии | Maia-2 (код и веса) — MIT; `maia2-uci` — MIT; chess.js — BSD-2; Stockfish — GPL-3.0. Maia-1 и Maia-3 (AGPL) не используем |
 
-Вывод: `maia2-uci` не работает на этом CPU (ни CPU-, ни GPU-сборка: ONNX Runtime требует AVX2).
-Основной риск плана реализовался. Запасной путь — адаптер `lc0` + веса Maia-1 (GPL-3.0):
-`lc0` собирается под generic x86-64 и считает на GPU через CUDA-бэкенд; это отдельный
-spike перед этапом Maia. Этап Stockfish от этого не зависит.
+Вывод: `maia2-uci` на этом CPU не работает (ни CPU-, ни GPU-сборка: ONNX Runtime требует AVX2).
+Реализовано на запасном пути: **адаптер `lc0` + веса Maia-1** (GPL-3.0), сборка под
+generic x86-64 с OpenBLAS. Ход занимает 55–80 мс на CPU, GPU не требуется;
+CUDA-сборка тоже проверена на RTX 3060 и выигрыша не даёт.
+Отчёт: [chess-spike-maia.md](chess-spike-maia.md).
 
 ## 2. Границы задачи
 
