@@ -341,6 +341,12 @@ button.bs-cell:not(:disabled):active {
   margin-block: auto;
 }
 
+/* Поле противника — якорь для окна итога: оно встаёт по центру доски, а не всего экрана. */
+.bs-arena {
+  position: relative;
+  width: 100%;
+}
+
 .bs-top {
   display: flex;
   flex-direction: column;

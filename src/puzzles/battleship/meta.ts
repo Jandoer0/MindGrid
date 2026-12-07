@@ -10,6 +10,7 @@ export const battleshipMeta: PuzzleMeta = {
   tagline: 'Дуэль · два поля 10×10',
   online: true,
   fillHeight: true,
+  overlayInBoard: true,
   rules: [
     'Расставьте десять кораблей: один на четыре клетки, два на три, три на два и четыре на одну.',
     'Корабли не должны касаться друг друга даже углами.',

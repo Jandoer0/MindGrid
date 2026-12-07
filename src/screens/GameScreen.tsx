@@ -260,6 +260,67 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
   const hasTools =
     tools.hint !== false || tools.undo !== false || tools.redo !== false || tools.reset !== false;
 
+  // Окно итога рисуется в оболочке или внутри поля самой игры (см. meta.overlayInBoard).
+  const overlay =
+    finished && overlayVisible ? (
+      <div
+        ref={overlayRef}
+        className="win-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="win-title"
+      >
+        <div className="win-card">
+          <span className={`win-badge${won ? '' : ' win-badge--loss'}`} aria-hidden="true">
+            <Icon name={won ? 'check' : 'close'} size={26} />
+          </span>
+          <h2 id="win-title">
+            {won
+              ? (runtime.meta.winTitle ?? 'Поле собрано')
+              : drawn
+                ? (runtime.meta.drawTitle ?? 'Ничья')
+                : (runtime.meta.lossTitle ?? 'Партия проиграна')}
+          </h2>
+          <p className="win-subtitle">
+            {won
+              ? (runtime.meta.winSubtitle ?? 'Все прямоугольники на своих местах.')
+              : drawn
+                ? (runtime.meta.drawSubtitle ?? 'Ни одна сторона не победила.')
+                : (runtime.meta.lossSubtitle ?? 'Попробуйте ещё раз.')}
+          </p>
+          <dl className="win-stats">
+            <div>
+              <dt>Время</dt>
+              <dd>{formatDuration(game.elapsedMs)}</dd>
+            </div>
+            <div>
+              <dt>Сложность</dt>
+              <dd>{difficultyLabel(runtime.meta, session.difficulty)}</dd>
+            </div>
+          </dl>
+          <div className="win-actions">
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => void startNew()}
+              disabled={creating}
+            >
+              {creating ? <span className="spinner" /> : <Icon name="play" size={18} />}
+              Ещё партия
+            </button>
+            <button type="button" className="button button--ghost" onClick={onExit}>
+              В каталог
+            </button>
+          </div>
+          {createError ? (
+            <p className="notice notice--error" role="alert">
+              {createError}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    ) : null;
+
   return (
     <div className="screen game-screen">
       <header className="game-header">
@@ -285,68 +346,9 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           onInvalidMove={game.invalidMove}
           onNewGame={() => void startNew()}
           onHint={game.requestHint}
+          overlay={runtime.meta.overlayInBoard ? overlay : undefined}
         />
-        {finished && overlayVisible ? (
-          <div
-            ref={overlayRef}
-            className="win-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="win-title"
-          >
-            <div className="win-card">
-              <span
-                className={`win-badge${won ? '' : ' win-badge--loss'}`}
-                aria-hidden="true"
-              >
-                <Icon name={won ? 'check' : 'close'} size={26} />
-              </span>
-              <h2 id="win-title">
-                {won
-                  ? (runtime.meta.winTitle ?? 'Поле собрано')
-                  : drawn
-                    ? (runtime.meta.drawTitle ?? 'Ничья')
-                    : (runtime.meta.lossTitle ?? 'Партия проиграна')}
-              </h2>
-              <p className="win-subtitle">
-                {won
-                  ? (runtime.meta.winSubtitle ?? 'Все прямоугольники на своих местах.')
-                  : drawn
-                    ? (runtime.meta.drawSubtitle ?? 'Ни одна сторона не победила.')
-                    : (runtime.meta.lossSubtitle ?? 'Попробуйте ещё раз.')}
-              </p>
-              <dl className="win-stats">
-                <div>
-                  <dt>Время</dt>
-                  <dd>{formatDuration(game.elapsedMs)}</dd>
-                </div>
-                <div>
-                  <dt>Сложность</dt>
-                  <dd>{difficultyLabel(runtime.meta, session.difficulty)}</dd>
-                </div>
-              </dl>
-              <div className="win-actions">
-                <button
-                  type="button"
-                  className="button button--primary"
-                  onClick={() => void startNew()}
-                  disabled={creating}
-                >
-                  {creating ? <span className="spinner" /> : <Icon name="play" size={18} />}
-                  Ещё партия
-                </button>
-                <button type="button" className="button button--ghost" onClick={onExit}>
-                  В каталог
-                </button>
-              </div>
-              {createError ? (
-                <p className="notice notice--error" role="alert">
-                  {createError}
-                </p>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+        {runtime.meta.overlayInBoard ? null : overlay}
       </div>
 
       <p className="game-message" aria-live="polite">

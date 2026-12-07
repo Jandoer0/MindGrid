@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'advanced' | 'expert';
 
@@ -38,6 +38,8 @@ export interface PuzzleMeta {
   readonly colorChoice?: boolean;
   /** Игра занимает всю высоту экрана (поле + своя панель). */
   readonly fillHeight?: boolean;
+  /** Окно итога рисует сама игра, по центру своего поля (см. `GameViewProps.overlay`). */
+  readonly overlayInBoard?: boolean;
 }
 
 /**
@@ -95,6 +97,11 @@ export interface GameViewProps {
   readonly onNewGame?: () => void;
   /** Запрос подсказки, если игра рисует кнопку сама. */
   readonly onHint?: () => void;
+  /**
+   * Окно итога партии. Передаётся играм с `meta.overlayInBoard`: модуль сам ставит его
+   * по центру своего поля. Остальные игры получают `undefined`, и окно рисует оболочка.
+   */
+  readonly overlay?: ReactNode;
 }
 
 /**

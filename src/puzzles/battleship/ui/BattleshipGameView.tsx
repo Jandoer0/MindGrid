@@ -24,6 +24,7 @@ export function BattleshipGameView({
   disabled,
   onMove,
   onHint,
+  overlay,
 }: GameViewProps) {
   const parsed = useMemo(() => readState(definition, state), [definition, state]);
   useBattleSounds(parsed?.playerShots ?? [], parsed?.enemyShots ?? []);
@@ -75,13 +76,16 @@ export function BattleshipGameView({
         </p>
       </BattleHeader>
 
-      <BattleArena
-        label="Поле противника"
-        yourShots={parsed.playerShots}
-        hint={yourTurn ? hintCell : null}
-        onCell={(x, y) => onMove({ type: 'shot', x, y })}
-        disabled={!yourTurn}
-      />
+      <div className="bs-arena">
+        <BattleArena
+          label="Поле противника"
+          yourShots={parsed.playerShots}
+          hint={yourTurn ? hintCell : null}
+          onCell={(x, y) => onMove({ type: 'shot', x, y })}
+          disabled={!yourTurn}
+        />
+        {overlay}
+      </div>
 
       <div className="bs-bottom">
         <div className="bs-own">
