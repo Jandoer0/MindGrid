@@ -101,6 +101,66 @@ export function playSink(): void {
   });
 }
 
+/** Короткий шумовой всплеск: основа «деревянного» звука фигуры. */
+function noiseBurst({
+  duration = 0.05,
+  volume = 1,
+  filterHz = 1500,
+  q = 1.4,
+  delay = 0,
+}: {
+  duration?: number;
+  volume?: number;
+  filterHz?: number;
+  q?: number;
+  delay?: number;
+}): void {
+  const ctx = audio();
+  if (!ctx) return;
+  const frames = Math.max(1, Math.ceil(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let index = 0; index < frames; index += 1) {
+    const decay = 1 - index / frames;
+    data[index] = (Math.random() * 2 - 1) * decay * decay;
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = filterHz;
+  filter.Q.value = q;
+  const gain = ctx.createGain();
+  const start = ctx.currentTime + delay;
+  gain.gain.setValueAtTime(Math.max(0.0001, volume * MASTER_VOLUME), start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  source.connect(filter).connect(gain).connect(ctx.destination);
+  source.start(start);
+  source.stop(start + duration + 0.02);
+}
+
+/** Ход фигурой: глухой деревянный стук о доску. */
+export function playPieceMove(): void {
+  if (!enabled) return;
+  noiseBurst({ duration: 0.05, volume: 1.1, filterHz: 1600, q: 1.2 });
+  tone({ from: 190, to: 120, duration: 0.07, type: 'sine', volume: 0.35 });
+}
+
+/** Взятие: тот же стук, но с двойным ударом и чуть громче. */
+export function playPieceCapture(): void {
+  if (!enabled) return;
+  noiseBurst({ duration: 0.06, volume: 1.3, filterHz: 1400, q: 1.1 });
+  tone({ from: 210, to: 110, duration: 0.09, type: 'sine', volume: 0.45 });
+  noiseBurst({ duration: 0.045, volume: 0.75, filterHz: 1000, q: 1.4, delay: 0.075 });
+}
+
+/** Шах: тихий светлый отзвук, не перебивающий стук фигур. */
+export function playCheck(): void {
+  if (!enabled) return;
+  tone({ from: 1320, duration: 0.12, type: 'sine', volume: 0.26 });
+  tone({ from: 1760, duration: 0.1, type: 'sine', volume: 0.16, delay: 0.06 });
+}
+
 /** Ход принят: мягкий щелчок постановки. */
 export function playPlace(): void {
   if (!enabled) return;

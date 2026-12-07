@@ -11,7 +11,14 @@ import {
   subscribeChessMatch,
   type ChessMatchView,
 } from '../app/api';
-import { playDraw, playHit, playLose, playPlace, playWin } from '../app/sound';
+import {
+  playCheck,
+  playDraw,
+  playLose,
+  playPieceCapture,
+  playPieceMove,
+  playWin,
+} from '../app/sound';
 import type { Square } from 'chess.js';
 import { positionAfter } from '../puzzles/chess/engine/position';
 import { AdvantageBar } from '../puzzles/chess/ui/AdvantageBar';
@@ -165,9 +172,12 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
     }
     if (match.moves.length > announced.current.moves) {
       announced.current = { id: match.id, moves: match.moves.length };
-      playPlace();
       try {
-        if (positionAfter(match.moves).inCheck()) playHit();
+        const board = positionAfter(match.moves);
+        const played = board.history({ verbose: true }).at(-1);
+        if (played?.captured) playPieceCapture();
+        else playPieceMove();
+        if (board.inCheck()) playCheck();
       } catch {
         // Повреждённая партия не должна ломать звук.
       }

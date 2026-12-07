@@ -4,7 +4,7 @@ import type { GameViewProps } from '../../../core/types';
 import { difficultyLabel } from '../../../core/difficulty';
 import { useProfile } from '../../../app/profile';
 import { ApiError, requestEngineMove } from '../../../app/api';
-import { playHit, playPlace } from '../../../app/sound';
+import { playCheck, playPieceCapture, playPieceMove } from '../../../app/sound';
 import { chessEngine } from '../engine';
 import { positionAfter, sideToMove } from '../engine/position';
 import type { ChessMove, ChessState, PromotionPiece } from '../engine/types';
@@ -93,6 +93,19 @@ function ChessBoardView({
 
   const history = useMemo(() => position.history({ verbose: true }), [position]);
   const lastMove = history.at(-1) ?? null;
+
+  // Ход соперника (движка) звучит так же, как свой: стук или взятие.
+  const soundedMoves = useRef(state.moves.length);
+  useEffect(() => {
+    if (state.moves.length <= soundedMoves.current) {
+      soundedMoves.current = state.moves.length;
+      return;
+    }
+    soundedMoves.current = state.moves.length;
+    if (lastMove?.captured) playPieceCapture();
+    else playPieceMove();
+    if (position.inCheck()) playCheck();
+  }, [state.moves.length, lastMove, position]);
   const checkSquare = position.inCheck() ? findKing(position) : null;
 
   // Ход компьютера запрашивается один раз на позицию; повтор — по кнопке.
@@ -140,13 +153,7 @@ function ChessBoardView({
 
   const applyMove = (move: Extract<ChessMove, { type: 'move' }>) => {
     setSelected(null);
-    playPlace();
-    try {
-      const next = positionAfter([...state.moves, `${move.from}${move.to}${move.promotion ?? ''}`]);
-      if (next.inCheck()) playHit();
-    } catch {
-      // Ход отклонит движок партии; звук не критичен.
-    }
+    // Звук играется эффектом на изменение истории: он одинаков для обеих сторон.
     onMove(move);
   };
 
