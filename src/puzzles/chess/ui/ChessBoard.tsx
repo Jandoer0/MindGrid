@@ -39,7 +39,7 @@ const PIECE_TITLES: Record<string, string> = {
 };
 
 /** Сколько миллисекунд длится перелёт фигуры между клетками. */
-const MOVE_ANIMATION_MS = 220;
+const MOVE_ANIMATION_MS = 320;
 
 interface ChessBoardProps {
   readonly position: Chess;
@@ -68,14 +68,14 @@ export function ChessBoard({
   const files = orientation === 'w' ? FILES : [...FILES].reverse();
   const targetsSet = new Set(targets);
 
-  // Перелёт фигуры: показываем её поверх доски от исходной клетки к целевой.
+  // Перелёт фигуры: показываем её поверх доски и ведём от исходной клетки к целевой.
   const [flight, setFlight] = useState<{
     readonly from: string;
     readonly to: string;
     readonly glyph: string;
     readonly color: ChessColor;
-    readonly progress: boolean;
   } | null>(null);
+  const flyingRef = useRef<HTMLSpanElement | null>(null);
   const previousMove = useRef<string | null>(null);
 
   useEffect(() => {
@@ -97,19 +97,35 @@ export function ChessBoard({
       to: lastMove.to,
       glyph: pieceGlyph(piece.type, piece.color),
       color: piece.color,
-      progress: false,
     });
-    const start = window.requestAnimationFrame(() => {
-      setFlight((current) => (current ? { ...current, progress: true } : current));
-    });
-    const timer = window.setTimeout(() => setFlight(null), MOVE_ANIMATION_MS + 40);
-    return () => {
-      window.cancelAnimationFrame(start);
-      window.clearTimeout(timer);
-    };
+    return undefined;
   }, [lastMove, position]);
 
-  const flightFrom = flight ? squarePercent(flight.from, orientation) : null;
+  // Явный анимационный переход: старт всегда на исходной клетке, финиш — на целевой.
+  useEffect(() => {
+    if (!flight) return undefined;
+    const element = flyingRef.current;
+    const from = squarePercent(flight.from, orientation);
+    const to = squarePercent(flight.to, orientation);
+    if (element) {
+      const dx = ((from.left - to.left) / 12.5) * 100;
+      const dy = ((from.top - to.top) / 12.5) * 100;
+      element.animate(
+        [
+          { transform: `translate(${dx}%, ${dy}%)` },
+          { transform: 'translate(0%, 0%)' },
+        ],
+        {
+          duration: MOVE_ANIMATION_MS,
+          easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)',
+          fill: 'forwards',
+        },
+      );
+    }
+    const timer = window.setTimeout(() => setFlight(null), MOVE_ANIMATION_MS + 30);
+    return () => window.clearTimeout(timer);
+  }, [flight, orientation]);
+
   const flightTo = flight ? squarePercent(flight.to, orientation) : null;
 
   return (
@@ -155,14 +171,11 @@ export function ChessBoard({
         </div>
       ))}
 
-      {flight && flightFrom && flightTo ? (
+      {flight && flightTo ? (
         <span
+          ref={flyingRef}
           className={`chess-flying chess-piece chess-piece--${flight.color}`}
-          style={{
-            left: `${flight.progress ? flightTo.left : flightFrom.left}%`,
-            top: `${flight.progress ? flightTo.top : flightFrom.top}%`,
-            transitionDuration: `${MOVE_ANIMATION_MS}ms`,
-          }}
+          style={{ left: `${flightTo.left}%`, top: `${flightTo.top}%` }}
           aria-hidden="true"
         >
           {flight.glyph}

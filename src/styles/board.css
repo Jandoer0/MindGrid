@@ -779,9 +779,7 @@ button.bs-cell:not(:disabled):active {
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  transition-property: left, top;
-  transition-timing-function: cubic-bezier(0.3, 0.7, 0.3, 1);
-  will-change: left, top;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -833,37 +831,44 @@ button.bs-cell:not(:disabled):active {
 }
 
 /* Шкала перевеса: белая часть — белые, тёмная — чёрные. */
+/* Шкала преимущества: белые — акцентный зелёный, чёрные — красный «опасности»,
+   как в остальной семантике приложения. Половины разделены зазором цвета фона. */
 .chess-advantage {
   position: relative;
   display: flex;
   flex: 0 0 auto;
+  gap: 2px;
   width: 100%;
   height: 10px;
+  padding: 1px;
   border-radius: 999px;
   overflow: hidden;
   border: 1px solid var(--line-strong);
-  background: var(--surface-2);
-  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 12%, transparent);
+  background: var(--bg);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.chess-advantage-white,
+.chess-advantage-black {
+  height: 100%;
+  border-radius: 999px;
 }
 
 .chess-advantage-white {
-  height: 100%;
-  background: #fffdfa;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line-strong) 90%, transparent);
+  background: var(--chess-white-side);
 }
 
 .chess-advantage-black {
-  height: 100%;
-  background: var(--text);
+  background: var(--chess-black-side);
 }
 
 .chess-advantage-mark {
   position: absolute;
   left: 50%;
-  top: 0;
-  bottom: 0;
+  top: 1px;
+  bottom: 1px;
   width: 1px;
-  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 
 .chess-actions {

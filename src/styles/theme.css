@@ -16,6 +16,9 @@
   --clue-text: #2b2722;
   --danger: #a4423a;
   --danger-soft: #f7e2de;
+  /* Шкала преимущества в шахматах: белые — акцент, чёрные — «опасность». */
+  --chess-white-side: var(--accent);
+  --chess-black-side: var(--danger);
   --shadow: 0 20px 44px -28px rgba(50, 42, 30, 0.5);
   --radius: 18px;
   --rect-0: #f3cdbd;
@@ -46,6 +49,8 @@
   --clue-text: #f6f1e8;
   --danger: #e59a91;
   --danger-soft: #3a2320;
+  --chess-white-side: var(--accent);
+  --chess-black-side: var(--danger);
   --shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.8);
   --rect-0: #6b4a3e;
   --rect-1: #3f5a48;
