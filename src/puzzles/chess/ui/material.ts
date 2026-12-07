@@ -27,6 +27,12 @@ export function whiteShare(balance: number, limit = 10): number {
   return 0.5 + clamped / (2 * limit);
 }
 
+/** Доля игрока на шкале: 0 — всё у соперника, 1 — всё у игрока. */
+export function playerShare(balance: number, color: ChessColor, limit = 10): number {
+  const own = color === 'w' ? balance : -balance;
+  return whiteShare(own, limit);
+}
+
 /** Фигуры указанного цвета, которых уже нет на доске (их срубили). */
 export function capturedOf(position: Chess, color: ChessColor): string[] {
   const current: Record<string, number> = {};

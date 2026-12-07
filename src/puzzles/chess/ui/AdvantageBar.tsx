@@ -1,27 +1,35 @@
 import type { ChessColor } from '../engine/types';
-import { whiteShare } from './material';
+import { playerShare } from './material';
 
 interface AdvantageBarProps {
-  /** Материальный перевес: плюс — белые, минус — чёрные. */
+  /** Материальный перевес: плюс — у белых, минус — у чёрных. */
   readonly balance: number;
-  /** С какой стороны рисовать белых: при перевёрнутой доске шкала зеркалится. */
+  /** За кого играет пользователь. */
+  readonly yourColor: ChessColor;
+  /** С какой стороны он смотрит на доску: его сторона — внизу и слева. */
   readonly orientation: ChessColor;
 }
 
-/** Двухцветная шкала перевеса: белая часть — белые, тёмная — чёрные. */
-export function AdvantageBar({ balance, orientation }: AdvantageBarProps) {
-  const share = whiteShare(balance);
-  const percent = Math.round(share * 1000) / 10;
-  const white = <span className="chess-advantage-white" style={{ width: `${percent}%` }} />;
-  const black = <span className="chess-advantage-black" style={{ width: `${100 - percent}%` }} />;
+/**
+ * Шкала перевеса глазами игрока: слева его доля, справа доля соперника.
+ * Цвета означают принадлежность (акцент — вы, «опасность» — соперник),
+ * поэтому для обоих участников партии шкала читается одинаково.
+ */
+export function AdvantageBar({ balance, yourColor, orientation }: AdvantageBarProps) {
+  const yourPart = playerShare(balance, yourColor);
+  const percent = Math.round(yourPart * 1000) / 10;
+  const mine = <span className="chess-advantage-mine" style={{ width: `${percent}%` }} />;
+  const theirs = (
+    <span className="chess-advantage-theirs" style={{ width: `${100 - percent}%` }} />
+  );
   return (
     <div
       className="chess-advantage"
       role="img"
-      aria-label={`Перевес по материалу: ${balance > 0 ? '+' : ''}${balance}`}
+      aria-label={`Перевес по материалу: ${(yourColor === 'w' ? balance : -balance) > 0 ? '+' : ''}${yourColor === 'w' ? balance : -balance}`}
     >
-      {orientation === 'w' ? white : black}
-      {orientation === 'w' ? black : white}
+      {orientation === yourColor ? mine : theirs}
+      {orientation === yourColor ? theirs : mine}
       <span className="chess-advantage-mark" aria-hidden="true" />
     </div>
   );

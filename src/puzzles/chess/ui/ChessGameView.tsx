@@ -231,7 +231,7 @@ function ChessBoardView({
         onSquare={onSquare}
       />
 
-      <AdvantageBar balance={balance} orientation={orientation} />
+      <AdvantageBar balance={balance} yourColor={state.playerColor} orientation={orientation} />
 
       <div className="chess-actions">
         <button

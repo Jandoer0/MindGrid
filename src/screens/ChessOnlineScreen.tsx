@@ -61,22 +61,41 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
   const [busy, setBusy] = useState(false);
   const applied = useRef<{ id: string; version: number } | null>(null);
   const stageViewRef = useRef<ChessMatchView | null>(null);
+  const latestView = useRef<ChessMatchView | null>(null);
+  const pendingView = useRef<number | null>(null);
   const announced = useRef<{ id: string; moves: number }>({ id: '', moves: 0 });
 
   const applyView = useCallback((view: ChessMatchView) => {
     const previous = applied.current;
     if (previous && previous.id === view.id && view.version < previous.version) return;
-    const currentMoves =
-      stageViewRef.current?.id === view.id ? stageViewRef.current.moves.length : 0;
+    const shown = stageViewRef.current;
+    const grew = shown?.id === view.id && view.moves.length > shown.moves.length;
+    applied.current = { id: view.id, version: view.version };
+    latestView.current = view;
+    if (pendingView.current !== null) {
+      window.clearTimeout(pendingView.current);
+      pendingView.current = null;
+    }
     // Ход соперника показываем с паузой, чтобы его не проглатывал взгляд.
-    if (view.id === previous?.id && view.moves.length > currentMoves) {
-      applied.current = { id: view.id, version: view.version };
-      window.setTimeout(() => setStage({ kind: 'match', view }), OPPONENT_MOVE_DELAY_MS);
+    // Таймер перезапускается на каждое новое состояние: применяется всегда
+    // самое свежее, иначе запоздавший таймер откатил бы позицию назад.
+    if (grew) {
+      pendingView.current = window.setTimeout(() => {
+        pendingView.current = null;
+        const current = latestView.current;
+        if (current) setStage({ kind: 'match', view: current });
+      }, OPPONENT_MOVE_DELAY_MS);
       return;
     }
-    applied.current = { id: view.id, version: view.version };
     setStage({ kind: 'match', view });
   }, []);
+
+  useEffect(
+    () => () => {
+      if (pendingView.current !== null) window.clearTimeout(pendingView.current);
+    },
+    [],
+  );
 
   const refresh = useCallback(
     async (matchId: string) => {
@@ -362,7 +381,11 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
             onSquare={onSquare}
           />
 
-          <AdvantageBar balance={materialBalance(board)} orientation={orientation} />
+          <AdvantageBar
+            balance={materialBalance(board)}
+            yourColor={match.yourColor}
+            orientation={orientation}
+          />
 
           <div className="chess-actions">
             {!finished ? (

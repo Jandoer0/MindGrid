@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
-import { capturedOf, materialBalance, whiteShare } from './material';
+import { capturedOf, materialBalance, playerShare, whiteShare } from './material';
 
 describe('материал и шкала перевеса', () => {
   it('в начальной позиции перевеса нет', () => {
@@ -25,6 +25,16 @@ describe('материал и шкала перевеса', () => {
     expect(whiteShare(-100)).toBe(0);
     expect(whiteShare(10)).toBe(1);
     expect(whiteShare(-10)).toBe(0);
+  });
+
+  it('доля игрока на шкале считается от его цвета', () => {
+    expect(playerShare(3, 'w')).toBeGreaterThan(0.5);
+    expect(playerShare(3, 'b')).toBeLessThan(0.5);
+    expect(playerShare(-3, 'b')).toBeGreaterThan(0.5);
+    expect(playerShare(0, 'w')).toBe(0.5);
+    expect(playerShare(0, 'b')).toBe(0.5);
+    expect(playerShare(10, 'w')).toBe(1);
+    expect(playerShare(-10, 'b')).toBe(1);
   });
 
   it('показывает, чьи фигуры срублены', () => {
