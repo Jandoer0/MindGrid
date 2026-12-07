@@ -4,8 +4,8 @@ import { battleshipEngine } from '../engine';
 import type { BattleshipHint, BattleshipState } from '../engine/types';
 import { Icon } from '../../../components/Icons';
 import { Board } from './Board';
-import { BattleArena, remainingEnemyShips, remainingOwnShips } from './BattleArena';
-import { BattleScore } from './BattleScore';
+import { BattleArena } from './BattleArena';
+import { BattleHeader } from './BattleHeader';
 import { FleetPlacer } from './FleetPlacer';
 
 function readState(definition: unknown, state: unknown): BattleshipState | null {
@@ -65,9 +65,9 @@ export function BattleshipGameView({
   return (
     <div className="bs-battle">
       <div className="bs-top">
-        <BattleScore
-          enemy={remainingEnemyShips(parsed.playerShots)}
-          own={remainingOwnShips(parsed.enemyShots)}
+        <BattleHeader
+          yourShots={parsed.playerShots}
+          incomingShots={parsed.enemyShots}
         />
         <p className="bs-status" aria-live="polite" data-turn={yourTurn ? 'you' : 'enemy'}>
           {status}
@@ -77,7 +77,6 @@ export function BattleshipGameView({
       <BattleArena
         label="Поле противника"
         yourShots={parsed.playerShots}
-        incomingShots={parsed.enemyShots}
         hint={yourTurn ? hintCell : null}
         onCell={(x, y) => onMove({ type: 'shot', x, y })}
         disabled={!yourTurn}

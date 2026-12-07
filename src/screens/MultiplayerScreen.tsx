@@ -14,14 +14,10 @@ import {
   type MatchView,
 } from '../app/api';
 import { Board } from '../puzzles/battleship/ui/Board';
-import { BattleScore } from '../puzzles/battleship/ui/BattleScore';
+import { BattleHeader } from '../puzzles/battleship/ui/BattleHeader';
 import type { Ship } from '../puzzles/battleship/engine/types';
 import { FleetPlacer } from '../puzzles/battleship/ui/FleetPlacer';
-import {
-  BattleArena,
-  remainingEnemyShips,
-  remainingOwnShips,
-} from '../puzzles/battleship/ui/BattleArena';
+import { BattleArena } from '../puzzles/battleship/ui/BattleArena';
 import { battleshipScore } from '../puzzles/battleship/scoring';
 import { Icon } from '../components/Icons';
 
@@ -309,9 +305,9 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
       {match && match.status !== 'placing' ? (
         <div className="bs-battle">
           <div className="bs-top">
-            <BattleScore
-              enemy={remainingEnemyShips(match.yourShots)}
-              own={remainingOwnShips(match.incomingShots)}
+            <BattleHeader
+              yourShots={match.yourShots}
+              incomingShots={match.incomingShots}
             />
             <p
               className="bs-status"
@@ -343,7 +339,6 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
           <BattleArena
             label={`Поле соперника ${match.opponentNick}`}
             yourShots={match.yourShots}
-            incomingShots={match.incomingShots}
             onCell={(x, y) => void shoot(x, y)}
             disabled={!match.yourTurn || match.status === 'finished'}
           />

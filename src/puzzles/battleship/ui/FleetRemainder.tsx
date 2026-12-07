@@ -4,7 +4,7 @@ interface FleetRemainderProps {
   readonly sizes: readonly number[];
 }
 
-/** Боковая колонка остатка флота: значки как в окне расстановки, но без выбора. */
+/** Горизонтальная полоса остатка флота рядом со счётом: значки как в окне расстановки, но без выбора. */
 export function FleetRemainder({ side, sizes }: FleetRemainderProps) {
   const title = side === 'own' ? 'Ваш флот' : 'Флот противника';
   return (
