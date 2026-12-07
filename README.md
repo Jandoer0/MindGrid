@@ -203,6 +203,10 @@ Maia играет как человек за счёт весов сети на �
 
 Нагрузочные замеры и настройка пула: [docs/chess-load.md](docs/chess-load.md).
 
+Оформление доски повторяет референс Lichess: тёплое дерево, оливковая подсветка хода.
+Набор фигур — классический **cburnett** (автор Colin M.L. Burnett, CC BY-SA 3.0 / GPLv2+ / BSD),
+атрибуция и источники: [deploy/licenses/PIECES-NOTICE.md](deploy/licenses/PIECES-NOTICE.md).
+
 ## PWA и обновления
 
 `vite-plugin-pwa` собирает service worker и precache всех ассетов. `index.html`, `manifest.webmanifest` и `sw.js` отдаются с `no-cache`, файлы с хешем в имени — с длинным `immutable`-кешем. Автоматического `skipWaiting` нет: новая версия активируется по кнопке «Обновить», текущая партия к этому моменту уже сохранена в IndexedDB.

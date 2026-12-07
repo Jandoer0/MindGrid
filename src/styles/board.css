@@ -757,28 +757,19 @@ button.bs-cell:not(:disabled):active {
   );
 }
 
-/* Векторные фигуры: размер от ширины доски, заливка через currentColor. */
+/* Фигуры набора cburnett (как в референсе): SVG-картинки, масштаб от клетки. */
 .chess-piece {
   display: block;
-  width: 90%;
-  height: 90%;
+  width: 92%;
+  height: 92%;
   margin: auto;
   pointer-events: none;
-  overflow: visible;
-}
-
-.chess-piece--w {
-  color: var(--chess-piece-white);
-  stroke: var(--chess-piece-outline);
-}
-
-.chess-piece--b {
-  color: var(--chess-piece-black);
-  stroke: var(--chess-piece-black);
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .chess-square .chess-piece {
-  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--chess-square-edge) 45%, transparent));
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--chess-square-edge) 40%, transparent));
 }
 
 .chess-flying .chess-piece {
@@ -863,7 +854,7 @@ button.bs-cell:not(:disabled):active {
 .chess-trophies .chess-piece {
   width: 17px;
   height: 17px;
-  margin: 0;
+  margin: 0 0.5px;
   filter: none;
 }
 
