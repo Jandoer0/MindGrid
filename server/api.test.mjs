@@ -60,7 +60,14 @@ function response() {
 }
 
 async function call(store, pathname, options) {
-  const handler = createApiHandler({ store, matches: fakeMatches() });
+  const handler = createApiHandler({
+    store,
+    matches: fakeMatches(),
+    chess: {
+      status: () => ({ engine: 'fake', ready: true }),
+      move: () => ({ uci: 'e7e5', engine: 'fake', elapsedMs: 1 }),
+    },
+  });
   const res = response();
   const url = new URL(pathname, 'http://localhost');
   try {

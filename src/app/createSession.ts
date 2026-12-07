@@ -33,13 +33,14 @@ function makeSeed(): number {
 export async function createSession(
   puzzleType: string,
   difficulty: Difficulty,
+  options?: Readonly<Record<string, string>>,
 ): Promise<string> {
   const runtime = registry.require(puzzleType);
   const seed = makeSeed();
   const raw = await generatePuzzle(
     puzzleType,
-    { difficulty, seed },
-    () => runtime.generate({ difficulty, seed }),
+    { difficulty, seed, ...(options ? { options } : {}) },
+    () => runtime.generate({ difficulty, seed, options }),
   );
   if (!isGeneratedPayload(raw)) {
     throw new Error('Генератор вернул некорректные данные');

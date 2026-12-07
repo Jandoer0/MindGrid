@@ -186,3 +186,18 @@ export const chessEngine: PuzzleEngine<
     );
   },
 };
+
+/** Партия с компьютером: сложность и цвет приходят из лобби. */
+export function generateChess(params: {
+  readonly difficulty: Difficulty;
+  readonly seed?: number;
+  readonly options?: Readonly<Record<string, string>>;
+}): { definition: ChessDefinition; seed: number } {
+  return {
+    definition: {
+      difficulty: params.difficulty,
+      playerColor: params.options?.['color'] === 'b' ? 'b' : 'w',
+    },
+    seed: params.seed ?? 0,
+  };
+}

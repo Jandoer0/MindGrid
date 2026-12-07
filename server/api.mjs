@@ -29,7 +29,7 @@ function parseIntInRange(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
-export function createApiHandler({ store, matches }) {
+export function createApiHandler({ store, matches, chess }) {
   // Один матч — немного живых подписок: лишние соединения не должны
   // бесконечно занимать память и интервалы.
   const SSE_LIMIT = 4;
@@ -148,6 +148,27 @@ export function createApiHandler({ store, matches }) {
   return async function handleApi(req, res, url) {
     const segments = url.pathname.split('/').filter(Boolean);
     const method = req.method ?? 'GET';
+
+    if (segments[1] === 'engine' && segments[2] === 'status' && method === 'GET') {
+      sendJson(res, 200, chess.status());
+      return true;
+    }
+
+    if (segments[1] === 'chess' && segments[2] === 'move' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const token = requireToken(body.token);
+      ensureProfile(token);
+      sendJson(
+        res,
+        200,
+        await chess.move({
+          moves: body.moves,
+          playerColor: body.color,
+          difficulty: body.difficulty,
+        }),
+      );
+      return true;
+    }
 
     if (segments[1] === 'leaderboard' && segments.length === 2 && method === 'GET') {
       sendJson(res, 200, leaderboard(url));

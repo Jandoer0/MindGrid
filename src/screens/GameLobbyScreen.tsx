@@ -13,7 +13,11 @@ import { Icon } from '../components/Icons';
 interface GameLobbyScreenProps {
   readonly puzzleType: string;
   readonly onBack: () => void;
-  readonly onStart: (puzzleType: string, difficulty: Difficulty) => Promise<void>;
+  readonly onStart: (
+    puzzleType: string,
+    difficulty: Difficulty,
+    options?: Readonly<Record<string, string>>,
+  ) => Promise<void>;
   readonly onContinue: (sessionId: string) => void;
   readonly onPlayOnline: () => void;
 }
@@ -28,6 +32,7 @@ export function GameLobbyScreen({
   const runtime = registry.get(puzzleType);
   const [unfinished, setUnfinished] = useState<StoredSession | null | undefined>(undefined);
   const [starting, setStarting] = useState<Difficulty | null>(null);
+  const [color, setColor] = useState<'w' | 'b'>('w');
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
 
@@ -71,7 +76,7 @@ export function GameLobbyScreen({
     try {
       // Незавершённая партия этого типа заменяется без вопросов.
       await deletePlayingSessions(puzzleType);
-      await onStart(puzzleType, difficulty);
+      await onStart(puzzleType, difficulty, runtime.meta.colorChoice ? { color } : undefined);
     } catch {
       if (mounted.current) setError('Не удалось начать партию. Попробуйте ещё раз.');
     } finally {
@@ -111,6 +116,25 @@ export function GameLobbyScreen({
             {difficultyLabel(runtime.meta, unfinished.difficulty)} · {formatDuration(unfinished.elapsedMs)}
           </span>
         </button>
+      ) : null}
+
+      {runtime.meta.colorChoice ? (
+        <section className="lobby-levels">
+          <p className="difficulty-label">Ваш цвет</p>
+          <div className="difficulty-row">
+            {(['w', 'b'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={`button button--difficulty${color === value ? ' is-selected' : ''}`}
+                aria-pressed={color === value}
+                onClick={() => setColor(value)}
+              >
+                {value === 'w' ? 'Белые' : 'Чёрные'}
+              </button>
+            ))}
+          </div>
+        </section>
       ) : null}
 
       <section className="lobby-levels">

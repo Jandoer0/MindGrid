@@ -4,6 +4,8 @@ import { shikakuMeta } from './shikaku/meta';
 import { generateBattleship } from './battleship/engine';
 import { battleshipMeta } from './battleship/meta';
 import { battleshipEngine, parseBattleshipState } from './battleship/engine';
+import { generateChess } from './chess/engine';
+import { chessMeta } from './chess/meta';
 
 /**
  * Модули, доступные фоновому воркеру. Здесь нет UI и React:
@@ -29,6 +31,11 @@ export const workerModules: readonly WorkerPuzzleModule[] = [
     meta: battleshipMeta,
     generate: (params) => generateBattleship(params),
     hint: (_definition, state) => battleshipEngine.getHint(parseBattleshipState(state)),
+  },
+  {
+    meta: chessMeta,
+    generate: (params) => generateChess(params),
+    hint: () => null,
   },
 ];
 

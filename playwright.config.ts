@@ -18,7 +18,7 @@ export default defineConfig({
   webServer: {
     // Проверяем тот же сервер, что и в контейнере: статика + API + SQLite.
     command:
-      'rm -rf .data-e2e && npm run build && PORT=4173 HOST=127.0.0.1 DATA_DIR=.data-e2e STATIC_DIR=dist node server/index.mjs',
+      'rm -rf .data-e2e && npm run build && PORT=4173 HOST=127.0.0.1 DATA_DIR=.data-e2e STATIC_DIR=dist CHESS_ENGINE=fake node server/index.mjs',
     url: 'http://127.0.0.1:4173/healthz',
     reuseExistingServer: !process.env['CI'],
     timeout: 240_000,

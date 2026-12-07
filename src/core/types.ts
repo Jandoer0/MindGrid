@@ -34,6 +34,8 @@ export interface PuzzleMeta {
   readonly tagline?: string;
   /** Есть сетевая игра с другими пользователями. */
   readonly online?: boolean;
+  /** Перед стартом игрок выбирает цвет фигур (`options.color`). */
+  readonly colorChoice?: boolean;
   /** Игра занимает всю высоту экрана (поле + своя панель). */
   readonly fillHeight?: boolean;
 }
@@ -120,6 +122,8 @@ export interface PuzzleRuntime {
 export interface GenerateParams {
   readonly difficulty: Difficulty;
   readonly seed?: number;
+  /** Настройки модуля перед партией (например, цвет фигур в шахматах). */
+  readonly options?: Readonly<Record<string, string>>;
 }
 
 export class PuzzleDataError extends Error {

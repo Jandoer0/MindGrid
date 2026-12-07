@@ -5,6 +5,8 @@ import { createApiHandler, PROFILE_TTL_MS } from './api.mjs';
 import { createStore, openDatabase } from './db.mjs';
 import { HttpError, sendJson } from './http.mjs';
 import { createMatchService } from './matches.mjs';
+import { createChessService } from './chess.mjs';
+import { createChessEngine } from './engines/index.mjs';
 import { createStaticHandler } from './static.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -15,7 +17,9 @@ const dataDir = process.env['DATA_DIR'] ?? join(root, 'data');
 
 const store = createStore(openDatabase(dataDir));
 const matches = createMatchService(store);
-const handleApi = createApiHandler({ store, matches });
+const engine = createChessEngine();
+const chess = createChessService({ engine });
+const handleApi = createApiHandler({ store, matches, chess });
 const serveStatic = createStaticHandler(staticDir);
 
 function purgeInactiveProfiles() {
@@ -101,6 +105,7 @@ server.listen(port, host, () => {
 });
 
 function shutdown() {
+  engine.close().catch(() => undefined);
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 }

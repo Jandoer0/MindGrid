@@ -233,3 +233,41 @@ export function subscribeMatch(
   });
   return () => source.close();
 }
+
+export interface EngineMoveReply {
+  readonly uci: string;
+  readonly from: string;
+  readonly to: string;
+  readonly promotion: string | null;
+  readonly engine: string;
+  readonly elapsedMs: number;
+}
+
+/** Ход компьютера в шахматах: позиция проверяется на сервере. */
+export function requestEngineMove(input: {
+  readonly token: string;
+  readonly moves: readonly string[];
+  readonly color: 'w' | 'b';
+  readonly difficulty: string;
+}): Promise<EngineMoveReply> {
+  return request('/chess/move', {
+    method: 'POST',
+    body: JSON.stringify({
+      token: input.token,
+      moves: input.moves,
+      color: input.color,
+      difficulty: input.difficulty,
+    }),
+  });
+}
+
+export interface EngineStatus {
+  readonly engine: string;
+  readonly ready: boolean;
+  readonly pending?: number;
+  readonly busy?: number;
+}
+
+export function fetchEngineStatus(): Promise<EngineStatus> {
+  return request('/engine/status');
+}

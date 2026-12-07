@@ -177,8 +177,12 @@ export function App() {
   );
 
   const handleCreate = useCallback(
-    async (puzzleType: string, difficulty: Difficulty) => {
-      const id = await createSession(puzzleType, difficulty);
+    async (
+      puzzleType: string,
+      difficulty: Difficulty,
+      options?: Readonly<Record<string, string>>,
+    ) => {
+      const id = await createSession(puzzleType, difficulty, options);
       go({ name: 'play', sessionId: id });
     },
     [go],
