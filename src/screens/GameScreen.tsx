@@ -27,6 +27,9 @@ import {
   playWin,
 } from '../app/sound';
 
+/** Пауза перед итоговым окном: собранное поле остаётся видимым после последнего хода. */
+const FINISH_OVERLAY_DELAY_MS = 1000;
+
 interface GameScreenProps {
   readonly sessionId: string;
   readonly onExit: () => void;
@@ -153,6 +156,25 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
   const finished = game.status !== 'playing';
   const won = game.status === 'won';
   const drawn = game.status === 'draw';
+  const [overlayVisible, setOverlayVisible] = useState(finished);
+  // Партия, открытая уже завершённой, показывает итог сразу; только что собранное
+  // поле остаётся без окна секунду, чтобы игрок увидел результат своих ходов.
+  const wasPlaying = useRef(!finished);
+
+  useEffect(() => {
+    if (!finished) {
+      wasPlaying.current = true;
+      setOverlayVisible(false);
+      return undefined;
+    }
+    if (!wasPlaying.current) {
+      setOverlayVisible(true);
+      return undefined;
+    }
+    wasPlaying.current = false;
+    const timeout = window.setTimeout(() => setOverlayVisible(true), FINISH_OVERLAY_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [finished]);
 
   // Результат пишется один раз; если вкладку закрыли между завершением партии
   // и записью, при следующей загрузке попытка повторяется.
@@ -264,7 +286,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
           onNewGame={() => void startNew()}
           onHint={game.requestHint}
         />
-        {finished ? (
+        {finished && overlayVisible ? (
           <div
             ref={overlayRef}
             className="win-overlay"
