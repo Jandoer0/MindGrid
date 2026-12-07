@@ -8,12 +8,20 @@ import {
   sendNoContent,
 } from './http.mjs';
 import { matchView } from './matches.mjs';
+import { isOnlineGame } from './games/index.mjs';
 
 export const PROFILE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
-const GAMES = new Set(['shikaku', 'battleship']);
+const GAMES = new Set(['shikaku', 'battleship', 'chess']);
 const DIFFICULTIES = new Set(['easy', 'medium', 'hard']);
 const MAX_SCORE = 1_000_000;
+
+/** Игра из запроса: по умолчанию морской бой, как было до шахмат. */
+function onlineGame(value) {
+  const game = typeof value === 'string' && value ? value : 'battleship';
+  if (!isOnlineGame(game)) throw new HttpError(400, 'Неизвестная сетевая игра', 'bad-game');
+  return game;
+}
 
 function presentProfile(profile) {
   return {
@@ -181,12 +189,12 @@ export function createApiHandler({ store, matches, chess }) {
           const body = await readJsonBody(req);
           const token = requireToken(body.token);
           ensureProfile(token);
-          sendJson(res, 200, matches.enqueue(token));
+          sendJson(res, 200, matches.enqueue(token, onlineGame(body.game)));
           return true;
         }
         if (method === 'DELETE') {
           const token = requireToken(url.searchParams.get('token'));
-          matches.dequeue(token);
+          matches.dequeue(token, onlineGame(url.searchParams.get('game')));
           sendNoContent(res);
           return true;
         }
@@ -195,7 +203,7 @@ export function createApiHandler({ store, matches, chess }) {
 
       if (segments[2] === 'active' && method === 'GET') {
         const token = requireToken(url.searchParams.get('token'));
-        sendJson(res, 200, { match: matches.active(token) });
+        sendJson(res, 200, { match: matches.active(token, onlineGame(url.searchParams.get('game'))) });
         return true;
       }
 
@@ -225,6 +233,17 @@ export function createApiHandler({ store, matches, chess }) {
         const token = requireToken(body.token);
         ensureProfile(token);
         sendJson(res, 200, matches.fire(matchId, token, body.x, body.y));
+        return true;
+      }
+
+      if (matchId && segments[3] === 'action' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const token = requireToken(body.token);
+        ensureProfile(token);
+        if (typeof body.type !== 'string') {
+          throw new HttpError(400, 'Нет типа действия', 'bad-action');
+        }
+        sendJson(res, 200, matches.action(matchId, token, body.type, body));
         return true;
       }
 

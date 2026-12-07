@@ -101,11 +101,15 @@ test('limit по умолчанию и корректное значение', a
   ]);
 });
 
-test('неизвестная игра отклоняется', async () => {
+test('неизвестная игра отклоняется, шахматы — нет', async () => {
   const store = fakeStore();
-  const result = await call(store, '/api/leaderboard?game=chess');
-  assert.ok(result.error instanceof HttpError);
-  assert.equal(result.error.status, 400);
+  const unknown = await call(store, '/api/leaderboard?game=go');
+  assert.ok(unknown.error instanceof HttpError);
+  assert.equal(unknown.error.status, 400);
+
+  const chess = await call(store, '/api/leaderboard?game=chess');
+  assert.equal(chess.error, undefined);
+  assert.equal(chess.status, 200);
 });
 
 test('неверный токен отклоняется с 400', async () => {

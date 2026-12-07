@@ -271,3 +271,90 @@ export interface EngineStatus {
 export function fetchEngineStatus(): Promise<EngineStatus> {
   return request('/engine/status');
 }
+
+export interface ChessMatchView {
+  readonly id: string;
+  readonly game: 'chess';
+  readonly status: 'playing' | 'finished';
+  readonly version: number;
+  readonly you: 'a' | 'b';
+  readonly youNick: string;
+  readonly opponentNick: string;
+  readonly yourColor: 'w' | 'b';
+  readonly yourTurn: boolean;
+  readonly moves: readonly string[];
+  readonly yourDrawOffer: boolean;
+  readonly incomingDrawOffer: boolean;
+  readonly result: string | null;
+  readonly endedBy: string | null;
+  readonly youWon: boolean;
+  readonly drew: boolean;
+  readonly cancelled: boolean;
+}
+
+/** Очередь шахмат отдельная: сервер хранит её по типу игры. */
+export function enqueueChessMatch(token: string): Promise<{
+  status: 'waiting' | 'matched';
+  matchId?: string;
+}> {
+  return request('/match/queue', {
+    method: 'POST',
+    body: JSON.stringify({ token, game: 'chess' }),
+  });
+}
+
+export function leaveChessQueue(token: string): Promise<void> {
+  return request(`/match/queue?token=${encodeURIComponent(token)}&game=chess`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchActiveChessMatch(
+  token: string,
+): Promise<{ match: ChessMatchView | null }> {
+  return request(
+    `/match/active?token=${encodeURIComponent(token)}&game=chess`,
+  );
+}
+
+export function fetchChessMatch(matchId: string, token: string): Promise<ChessMatchView> {
+  return request(`/match/${matchId}?token=${encodeURIComponent(token)}`);
+}
+
+export function chessAction(
+  matchId: string,
+  token: string,
+  type: 'move' | 'draw',
+  payload: { uci?: string; action?: 'offer' | 'accept' | 'decline' },
+): Promise<ChessMatchView> {
+  return request(`/match/${matchId}/action`, {
+    method: 'POST',
+    body: JSON.stringify({ token, type, ...payload }),
+  });
+}
+
+export function subscribeChessMatch(
+  matchId: string,
+  token: string,
+  onView: (view: ChessMatchView) => void,
+): () => void {
+  const source = new EventSource(
+    `${BASE}/match/${matchId}/events?token=${encodeURIComponent(token)}`,
+  );
+  let failures = 0;
+  source.addEventListener('open', () => {
+    failures = 0;
+  });
+  source.addEventListener('state', (event) => {
+    try {
+      onView(JSON.parse((event as MessageEvent<string>).data) as ChessMatchView);
+    } catch {
+      // Повреждённое событие игнорируем: придёт следующее.
+    }
+  });
+  source.addEventListener('error', () => {
+    failures += 1;
+    if (failures >= 5) source.close();
+  });
+  return () => source.close();
+}

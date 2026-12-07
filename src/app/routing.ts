@@ -5,7 +5,7 @@ export type Route =
   | { readonly name: 'stats' }
   | { readonly name: 'settings' }
   | { readonly name: 'profile' }
-  | { readonly name: 'online' }
+  | { readonly name: 'online'; readonly game: string }
   | { readonly name: 'game'; readonly puzzleType: string }
   | { readonly name: 'play'; readonly sessionId: string };
 
@@ -31,10 +31,13 @@ export function readLocation(pathname: string): ParsedLocation {
       case 'profile':
         return { token, route: { name: 'profile' } };
       case 'online':
-        return { token, route: { name: 'online' } };
+        return { token, route: { name: 'online', game: 'battleship' } };
       default:
         return { token, route: { name: 'catalog' } };
     }
+  }
+  if (rest.length === 2 && rest[0] === 'online' && rest[1]) {
+    return { token, route: { name: 'online', game: rest[1] } };
   }
   if (rest.length === 2 && rest[0] === 'play' && rest[1]) {
     return { token, route: { name: 'play', sessionId: rest[1] } };
@@ -55,7 +58,10 @@ export function pathFor(token: string, route: Route): string {
     case 'profile':
       return `${base}/profile`;
     case 'online':
-      return `${base}/online`;
+      // Морской бой остаётся по короткому адресу: старые ссылки продолжают работать.
+      return route.game === 'battleship'
+        ? `${base}/online`
+        : `${base}/online/${encodeURIComponent(route.game)}`;
     case 'game':
       return `${base}/game/${encodeURIComponent(route.puzzleType)}`;
     case 'play':

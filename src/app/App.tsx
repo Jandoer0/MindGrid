@@ -17,6 +17,7 @@ import { CatalogScreen } from '../screens/CatalogScreen';
 import { GameScreen } from '../screens/GameScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { MultiplayerScreen } from '../screens/MultiplayerScreen';
+import { ChessOnlineScreen } from '../screens/ChessOnlineScreen';
 import { GameLobbyScreen } from '../screens/GameLobbyScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
@@ -295,7 +296,12 @@ export function App() {
         content = <ProfileScreen />;
         break;
       case 'online':
-        content = <MultiplayerScreen onExit={() => go({ name: 'catalog' })} />;
+        content =
+          route.game === 'chess' ? (
+            <ChessOnlineScreen onExit={() => go({ name: 'catalog' })} />
+          ) : (
+            <MultiplayerScreen onExit={() => go({ name: 'catalog' })} />
+          );
         break;
       case 'game':
         content = (
@@ -305,7 +311,7 @@ export function App() {
             onBack={() => go({ name: 'catalog' })}
             onStart={handleCreate}
             onContinue={(sessionId) => go({ name: 'play', sessionId })}
-            onPlayOnline={() => go({ name: 'online' })}
+            onPlayOnline={() => go({ name: 'online', game: route.puzzleType })}
           />
         );
         break;
