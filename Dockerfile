@@ -24,10 +24,13 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone --depth 1 --branch v0.32.1 --recurse-submodules --shallow-submodules \
       https://github.com/LeelaChessZero/lc0.git /lc0
+# native_arch=false обязательно: иначе -march=native делает бинарник CI-сборки
+# несовместимым с CPU сервера (Illegal instruction на Sandy Bridge).
 RUN cd /lc0 \
     && meson setup build --buildtype=release \
       -Dblas=true -Dopencl=false -Dcudnn=false -Dplain_cuda=false \
-      -Dpopcnt=false -Donnx=false -Dispc=false -Dgtest=false \
+      -Dnative_arch=false -Df16c=false -Dpopcnt=false \
+      -Donnx=false -Dispc=false -Dgtest=false \
     && ninja -C build
 
 # Веса Maia-1 (GPL-3.0): пять уровней, ~1,3 МБ каждый.
