@@ -1,3 +1,5 @@
+import type { BasicDifficulty } from '../../../core/difficulty';
+
 export type ShotOutcome = 'miss' | 'hit' | 'sunk';
 
 export interface Ship {
@@ -20,7 +22,7 @@ export type Side = 'player' | 'enemy';
 
 export interface BattleshipState {
   readonly phase: 'placing' | 'battle' | 'finished';
-  readonly difficulty: 'easy' | 'medium' | 'hard';
+  readonly difficulty: BasicDifficulty;
   readonly playerFleet: readonly Ship[];
   readonly enemyFleet: readonly Ship[];
   /** Выстрелы игрока по полю соперника. */
@@ -34,7 +36,7 @@ export interface BattleshipState {
 export interface BattleshipDefinition {
   readonly size: number;
   readonly enemyFleet: readonly Ship[];
-  readonly difficulty: 'easy' | 'medium' | 'hard';
+  readonly difficulty: BasicDifficulty;
 }
 
 export type BattleshipMove =

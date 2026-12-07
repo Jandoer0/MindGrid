@@ -4,6 +4,11 @@ import {
   type MoveOutcome,
   type PuzzleEngine,
 } from '../../../core/types';
+import {
+  BASIC_DIFFICULTIES,
+  toBasicDifficulty,
+  type BasicDifficulty,
+} from '../../../core/difficulty';
 import { chooseAiShot } from './ai';
 import {
   BOARD_SIZE,
@@ -26,14 +31,14 @@ import type {
   Side,
 } from './types';
 
-const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
+const DIFFICULTIES: readonly BasicDifficulty[] = BASIC_DIFFICULTIES;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isDifficulty(value: unknown): value is Difficulty {
-  return typeof value === 'string' && DIFFICULTIES.includes(value as Difficulty);
+function isDifficulty(value: unknown): value is BasicDifficulty {
+  return typeof value === 'string' && DIFFICULTIES.includes(value as BasicDifficulty);
 }
 
 function isSide(value: unknown): value is Side {
@@ -314,7 +319,7 @@ export function generateBattleship(params: {
     definition: {
       size: BOARD_SIZE,
       enemyFleet: randomFleet(createRng(seed)),
-      difficulty: params.difficulty,
+      difficulty: toBasicDifficulty(params.difficulty),
     },
     seed,
   };

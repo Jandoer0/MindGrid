@@ -21,6 +21,7 @@ export function ProfileScreen() {
     type: runtime.meta.puzzleType,
     title: runtime.meta.title,
     difficulties: runtime.meta.difficulties,
+    difficultyLabels: runtime.meta.difficultyLabels,
   }));
   const [active, setActive] = useState(games[0]?.type ?? '');
   const [section, setSection] = useState<ProfileSection>('profile');
@@ -202,6 +203,7 @@ export function ProfileScreen() {
               puzzleType={current.type}
               title={current.title}
               difficulties={current.difficulties}
+              difficultyLabels={current.difficultyLabels}
             />
           ) : null}
         </section>

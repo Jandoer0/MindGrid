@@ -8,6 +8,8 @@ const BASE_SCORE: Record<Difficulty, number> = {
   easy: 300,
   medium: 600,
   hard: 1000,
+  advanced: 1400,
+  expert: 2000,
 };
 
 export const MIN_SCORE = 50;

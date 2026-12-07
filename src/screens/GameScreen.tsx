@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Difficulty, PuzzleRuntime } from '../core/types';
 import type { History } from '../core/history';
 import { registry } from '../puzzles/registry';
-import { DIFFICULTY_LABELS } from '../core/difficulty';
+import { difficultyLabel } from '../core/difficulty';
 import {
   SESSION_STORAGE_VERSION,
   getSession,
@@ -17,7 +17,15 @@ import { useProfile } from '../app/profile';
 import { reportCompletion } from '../app/sync';
 import { solveScore } from '../core/scoring';
 import { Icon } from '../components/Icons';
-import { playError, playHint, playLose, playPlace, playRemove, playWin } from '../app/sound';
+import {
+  playDraw,
+  playError,
+  playHint,
+  playLose,
+  playPlace,
+  playRemove,
+  playWin,
+} from '../app/sound';
 
 interface GameScreenProps {
   readonly sessionId: string;
@@ -144,6 +152,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
   const GameView = runtime.GameView;
   const finished = game.status !== 'playing';
   const won = game.status === 'won';
+  const drawn = game.status === 'draw';
 
   // Результат пишется один раз; если вкладку закрыли между завершением партии
   // и записью, при следующей загрузке попытка повторяется.
@@ -208,8 +217,9 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
     if (!game.justFinished || announcedResult.current) return;
     announcedResult.current = true;
     if (won) playWin();
+    else if (drawn) playDraw();
     else playLose();
-  }, [game.justFinished, won]);
+  }, [game.justFinished, won, drawn]);
 
   const startNew = async () => {
     if (creating) return;
@@ -236,7 +246,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
         </button>
         <div className="game-title">
           <h1>{runtime.meta.title}</h1>
-          <p>{DIFFICULTY_LABELS[session.difficulty]}</p>
+          <p>{difficultyLabel(runtime.meta, session.difficulty)}</p>
         </div>
         <span className={`timer${finished ? ' is-stopped' : ''}`} aria-label="Время игры">
           {formatDuration(game.elapsedMs)}
@@ -272,12 +282,16 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
               <h2 id="win-title">
                 {won
                   ? (runtime.meta.winTitle ?? 'Поле собрано')
-                  : (runtime.meta.lossTitle ?? 'Партия проиграна')}
+                  : drawn
+                    ? (runtime.meta.drawTitle ?? 'Ничья')
+                    : (runtime.meta.lossTitle ?? 'Партия проиграна')}
               </h2>
               <p className="win-subtitle">
                 {won
                   ? (runtime.meta.winSubtitle ?? 'Все прямоугольники на своих местах.')
-                  : (runtime.meta.lossSubtitle ?? 'Попробуйте ещё раз.')}
+                  : drawn
+                    ? (runtime.meta.drawSubtitle ?? 'Ни одна сторона не победила.')
+                    : (runtime.meta.lossSubtitle ?? 'Попробуйте ещё раз.')}
               </p>
               <dl className="win-stats">
                 <div>
@@ -286,7 +300,7 @@ function GameSessionView({ runtime, session, onExit, onCreate }: SessionViewProp
                 </div>
                 <div>
                   <dt>Сложность</dt>
-                  <dd>{DIFFICULTY_LABELS[session.difficulty]}</dd>
+                  <dd>{difficultyLabel(runtime.meta, session.difficulty)}</dd>
                 </div>
               </dl>
               <div className="win-actions">

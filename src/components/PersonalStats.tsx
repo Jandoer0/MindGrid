@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Difficulty } from '../core/types';
-import { DIFFICULTY_LABELS } from '../core/difficulty';
+import { difficultyLabel } from '../core/difficulty';
 import { listStats, type StoredStat } from '../storage/sessions';
 import { formatDate, formatDuration } from '../app/format';
 import { pluralRu } from '../app/plural';
@@ -9,10 +9,17 @@ interface PersonalStatsProps {
   readonly puzzleType: string;
   readonly title: string;
   readonly difficulties: readonly Difficulty[];
+  /** Названия уровней конкретной игры. */
+  readonly difficultyLabels?: Partial<Record<Difficulty, string>>;
 }
 
 /** Партии этого устройства по одной игре: итоги и разбивка по сложностям. */
-export function PersonalStats({ puzzleType, title, difficulties }: PersonalStatsProps) {
+export function PersonalStats({
+  puzzleType,
+  title,
+  difficulties,
+  difficultyLabels,
+}: PersonalStatsProps) {
   const [stats, setStats] = useState<StoredStat[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,7 +83,9 @@ export function PersonalStats({ puzzleType, title, difficulties }: PersonalStats
               return (
                 <div className="stats-row" key={difficulty}>
                   <div className="stats-row-title">
-                    <strong>{DIFFICULTY_LABELS[difficulty]}</strong>
+                    <strong>
+                      {difficultyLabel({ difficultyLabels }, difficulty)}
+                    </strong>
                     <span>
                       {row
                         ? `${row.completed} ${pluralRu(row.completed, ['партия', 'партии', 'партий'])}`

@@ -1,4 +1,5 @@
 import { PuzzleHintTimeoutError, type Difficulty } from '../../../core/types';
+import { toBasicDifficulty, type BasicDifficulty } from '../../../core/difficulty';
 import { classifyDifficulty } from './difficulty';
 import { countSolutions, solve } from './solver';
 import {
@@ -12,12 +13,12 @@ import {
   type ShikakuState,
 } from './types';
 
-const MAX_ATTEMPTS: Record<Difficulty, number> = {
+const MAX_ATTEMPTS: Record<BasicDifficulty, number> = {
   easy: 120,
   medium: 220,
   hard: 320,
 };
-const SIZES: Record<Difficulty, readonly (readonly [number, number])[]> = {
+const SIZES: Record<BasicDifficulty, readonly (readonly [number, number])[]> = {
   easy: [
     [4, 4],
     [5, 4],
@@ -37,10 +38,10 @@ const SIZES: Record<Difficulty, readonly (readonly [number, number])[]> = {
     [9, 8],
   ],
 };
-const MAX_AREA: Record<Difficulty, number> = { easy: 14, medium: 18, hard: 22 };
+const MAX_AREA: Record<BasicDifficulty, number> = { easy: 14, medium: 18, hard: 22 };
 // Проверка уникальности ограничена числом узлов, а не временем: одинаковый
 // seed должен давать одинаковое поле на любой машине.
-const UNIQUENESS_NODES: Record<Difficulty, number> = {
+const UNIQUENESS_NODES: Record<BasicDifficulty, number> = {
   easy: 40_000,
   medium: 80_000,
   hard: 150_000,
@@ -71,6 +72,7 @@ export class GenerationError extends Error {
 export function generateShikaku(options: GenerateOptions): GeneratedPuzzle {
   const seed = normalizeSeed(options.seed ?? Math.floor(Math.random() * 0xffffffff));
   const difficulty = options.difficulty;
+  const basic = toBasicDifficulty(difficulty);
   // Время — только внешняя страховка (по умолчанию её нет): основной бюджет
   // задан числом попыток и узлов, иначе seed перестаёт быть воспроизводимым.
   const deadline = options.timeoutMs
@@ -79,20 +81,20 @@ export function generateShikaku(options: GenerateOptions): GeneratedPuzzle {
   const rng = mulberry32(seed);
   let attempts = 0;
   let fallback: GeneratedPuzzle | null = null;
-  const attemptLimit = options.maxAttempts ?? MAX_ATTEMPTS[difficulty];
+  const attemptLimit = options.maxAttempts ?? MAX_ATTEMPTS[basic];
 
   while (attempts < attemptLimit && Date.now() < deadline) {
     attempts += 1;
-    const sizes = SIZES[difficulty];
+    const sizes = SIZES[basic];
     const [width, height] = sizes[Math.floor(rng() * sizes.length)] ?? [6, 6];
-    const rects = partition(width, height, MAX_AREA[difficulty], rng);
+    const rects = partition(width, height, MAX_AREA[basic], rng);
     if (!rects) continue;
     const definition = placeClues(width, height, rects, rng);
     const uniqueness = countSolutions(
       definition,
       2,
       Number.POSITIVE_INFINITY,
-      UNIQUENESS_NODES[difficulty],
+      UNIQUENESS_NODES[basic],
     );
     if (uniqueness.timedOut || uniqueness.count !== 1) continue;
     const actual = classifyDifficulty(definition);

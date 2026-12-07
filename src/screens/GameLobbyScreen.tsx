@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Difficulty } from '../core/types';
 import { registry } from '../puzzles/registry';
-import { DIFFICULTY_LABELS } from '../core/difficulty';
+import { difficultyLabel } from '../core/difficulty';
 import {
   deletePlayingSessions,
   listSessions,
@@ -108,7 +108,7 @@ export function GameLobbyScreen({
           <Icon name="play" size={18} />
           Продолжить
           <span className="button-meta">
-            {DIFFICULTY_LABELS[unfinished.difficulty]} · {formatDuration(unfinished.elapsedMs)}
+            {difficultyLabel(runtime.meta, unfinished.difficulty)} · {formatDuration(unfinished.elapsedMs)}
           </span>
         </button>
       ) : null}
@@ -124,7 +124,7 @@ export function GameLobbyScreen({
               disabled={starting !== null}
               onClick={() => void start(difficulty)}
             >
-              <span>{DIFFICULTY_LABELS[difficulty]}</span>
+              <span>{difficultyLabel(runtime.meta, difficulty)}</span>
               {starting === difficulty ? <span className="spinner" aria-label="Генерация" /> : null}
             </button>
           ))}

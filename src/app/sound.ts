@@ -136,6 +136,14 @@ export function playWin(): void {
   });
 }
 
+/** Ничья: два ровных тона без направления вверх или вниз. */
+export function playDraw(): void {
+  if (!enabled) return;
+  [440, 440].forEach((frequency, index) => {
+    tone({ from: frequency, duration: 0.16, volume: 0.5, delay: index * 0.16 });
+  });
+}
+
 /** Поражение: спокойное нисходящее трезвучие, без драматизма. */
 export function playLose(): void {
   if (!enabled) return;

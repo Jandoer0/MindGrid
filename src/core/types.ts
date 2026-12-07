@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 
-export type Difficulty = 'easy' | 'medium' | 'hard';
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'advanced' | 'expert';
 
 export interface PuzzleTools {
   readonly hint?: boolean;
@@ -15,6 +15,8 @@ export interface PuzzleMeta {
   readonly title: string;
   readonly description: string;
   readonly difficulties: readonly Difficulty[];
+  /** Названия уровней конкретной игры; без них используются общие подписи. */
+  readonly difficultyLabels?: Partial<Record<Difficulty, string>>;
   readonly rules?: readonly string[];
   /** Какие кнопки общей панели нужны игре. По умолчанию — все. */
   readonly tools?: PuzzleTools;
@@ -25,6 +27,9 @@ export interface PuzzleMeta {
   /** Тексты карточки проигранной партии (если игра может проиграть). */
   readonly lossTitle?: string;
   readonly lossSubtitle?: string;
+  /** Тексты карточки ничьей (если игра может сыграть вничью). */
+  readonly drawTitle?: string;
+  readonly drawSubtitle?: string;
   /** Короткая подпись под названием в каталоге. */
   readonly tagline?: string;
   /** Есть сетевая игра с другими пользователями. */
@@ -34,9 +39,10 @@ export interface PuzzleMeta {
 }
 
 /**
- * Исход партии. `lost` — терминальное состояние: партия завершена поражением.
+ * Исход партии. `lost` — терминальное состояние: партия завершена поражением,
+ * `draw` — завершена вничью.
  */
-export type PuzzleOutcome = 'playing' | 'won' | 'lost';
+export type PuzzleOutcome = 'playing' | 'won' | 'lost' | 'draw';
 
 /**
  * Результат хода. Отказ — штатная ситуация (некорректное выделение),
