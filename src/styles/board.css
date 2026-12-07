@@ -299,8 +299,8 @@ button.bs-cell:not(:disabled):active {
 .bs-cell--excluded {
   background: repeating-linear-gradient(
     45deg,
-    transparent 0 6px,
-    color-mix(in srgb, var(--muted) 9%, transparent) 6px 7px
+    transparent 0 5px,
+    color-mix(in srgb, var(--muted) 46%, transparent) 5px 8px
   );
 }
 
@@ -333,16 +333,23 @@ button.bs-cell:not(:disabled):active {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
-/* Счёт в центре, остатки флотов по бокам: полоса над полем не отнимает ширину. */
-.bs-score-row {
+/* Флоты вровень со статусом у самого поля: справа и слева от него. */
+.bs-status-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: 100%;
+}
+
+.bs-status-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
 }
 
 .bs-remainder {
@@ -531,6 +538,15 @@ button.bs-cell:not(:disabled):active {
   text-align: center;
 }
 
+/* Главное действие расстановки: компактная кнопка по центру, а не полоса во всю ширину. */
+.bs-placer-ready {
+  align-self: center;
+  min-width: 176px;
+  min-height: 52px;
+  padding: 0 32px;
+  font-size: 16px;
+}
+
 /* Превью морского боя: борд занимает всю рамку превью */
 
 .bs-preview {
@@ -548,24 +564,43 @@ button.bs-cell:not(:disabled):active {
   box-shadow: none;
 }
 
-/* Счёт остатка флотов: красное — противник, зелёное — свой флот. */
+/* Табло: узкое, как перекидной циферблат — две цифры с риской посередине. */
+.bs-score-row {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
 .bs-score {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
 }
 
 .bs-score-side {
-  min-width: 54px;
-  padding: 5px 12px;
-  border-radius: 10px;
-  font-size: 16px;
+  position: relative;
+  min-width: 24px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   text-align: center;
-  line-height: 1.1;
+  line-height: 1.15;
+}
+
+.bs-score-side::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.28;
 }
 
 .bs-score-side--enemy {
@@ -582,7 +617,7 @@ button.bs-cell:not(:disabled):active {
 
 .bs-score-sep {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
 }
 

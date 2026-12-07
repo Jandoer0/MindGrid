@@ -82,6 +82,7 @@ test('поражение завершает партию и попадает в 
 
   await page.getByRole('button', { name: 'Статистика' }).click();
   await page.getByRole('button', { name: 'Профиль' }).click();
+  await page.getByRole('button', { name: 'Моя статистика' }).click();
   await page.getByRole('button', { name: 'Морской бой', pressed: false }).click();
   await expect(page.getByText('1 партия').first()).toBeVisible();
 });

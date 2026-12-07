@@ -57,6 +57,7 @@ test('партия сохраняется, завершается и попад�
     page.locator('.stats-group').filter({ hasText: 'Общий зачёт · Shikaku' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Профиль' }).click();
+  await page.getByRole('button', { name: 'Моя статистика' }).click();
   await expect(page.getByText('1 партия').first()).toBeVisible();
 });
 

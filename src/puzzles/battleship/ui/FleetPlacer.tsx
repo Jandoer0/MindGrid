@@ -138,7 +138,7 @@ export function FleetPlacer({ label, busy = false, onReady }: FleetPlacerProps) 
 
       <button
         type="button"
-        className="button button--primary button--wide"
+        className="button button--primary bs-placer-ready"
         disabled={ships.length !== SHIP_SIZES.length || busy}
         onClick={() => onReady(ships)}
       >

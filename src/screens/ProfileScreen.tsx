@@ -4,9 +4,16 @@ import { useProfile } from '../app/profile';
 import { daysUntilExpiry, NICK_MAX_LENGTH } from '../core/identity';
 import { formatDate } from '../app/format';
 import { Icon } from '../components/Icons';
-import { GameTabs } from '../components/GameTabs';
+import { SectionTabs } from '../components/SectionTabs';
 import { PersonalStats } from '../components/PersonalStats';
 import { registry } from '../puzzles/registry';
+
+const PROFILE_SECTIONS = [
+  { id: 'profile', title: 'Аккаунт' },
+  { id: 'stats', title: 'Моя статистика' },
+] as const;
+
+type ProfileSection = (typeof PROFILE_SECTIONS)[number]['id'];
 
 export function ProfileScreen() {
   const { profile, link, updateNick, startFresh } = useProfile();
@@ -16,6 +23,7 @@ export function ProfileScreen() {
     difficulties: runtime.meta.difficulties,
   }));
   const [active, setActive] = useState(games[0]?.type ?? '');
+  const [section, setSection] = useState<ProfileSection>('profile');
   const current = games.find((game) => game.type === active) ?? games[0];
   const [nick, setNick] = useState(profile.nick);
   const [nickError, setNickError] = useState<string | null>(null);
@@ -60,134 +68,144 @@ export function ProfileScreen() {
         <p>Один пользователь — одна ссылка</p>
       </header>
 
-      <section className="settings-group">
-        <h2>Ник</h2>
-        <form className="field" onSubmit={(event) => void submitNick(event)}>
-          <label className="field-label" htmlFor="nick">
-            Как вас показывать в рейтинге
-          </label>
-          <div className="field-row">
-            <input
-              id="nick"
-              className="text-input"
-              value={nick}
-              onChange={(event) => {
-                setNick(event.target.value);
-                setNickError(null);
-              }}
-              maxLength={NICK_MAX_LENGTH}
-              autoComplete="nickname"
-              spellCheck={false}
-            />
-            <button
-              type="submit"
-              className="button button--primary"
-              disabled={nick.trim() === profile.nick}
-            >
-              Сохранить
-            </button>
-          </div>
-          {nickError ? (
-            <p className="field-hint field-hint--error" role="alert">
-              {nickError}
+      <SectionTabs
+        tabs={PROFILE_SECTIONS}
+        active={section}
+        onChange={setSection}
+        label="Раздел профиля"
+      />
+
+      {section === 'profile' ? (
+        <>
+          <section className="settings-group">
+            <h2>Ник</h2>
+            <form className="field" onSubmit={(event) => void submitNick(event)}>
+              <label className="field-label" htmlFor="nick">
+                Как вас показывать в рейтинге
+              </label>
+              <div className="field-row">
+                <input
+                  id="nick"
+                  className="text-input"
+                  value={nick}
+                  onChange={(event) => {
+                    setNick(event.target.value);
+                    setNickError(null);
+                  }}
+                  maxLength={NICK_MAX_LENGTH}
+                  autoComplete="nickname"
+                  spellCheck={false}
+                />
+                <button
+                  type="submit"
+                  className="button button--primary"
+                  disabled={nick.trim() === profile.nick}
+                >
+                  Сохранить
+                </button>
+              </div>
+              {nickError ? (
+                <p className="field-hint field-hint--error" role="alert">
+                  {nickError}
+                </p>
+              ) : saved ? (
+                <p className="field-hint field-hint--ok" role="status">
+                  Ник сохранён
+                </p>
+              ) : (
+                <p className="field-hint">2–20 символов. Виден другим игрокам в рейтинге.</p>
+              )}
+            </form>
+          </section>
+
+          <section className="settings-group">
+            <h2>Ссылка пользователя</h2>
+            <p className="settings-text">
+              Адрес с этим кодом и есть ваш аккаунт. Откройте его на другом устройстве —
+              попадёте в свой профиль со статистикой и рейтингом.
             </p>
-          ) : saved ? (
-            <p className="field-hint field-hint--ok" role="status">
-              Ник сохранён
-            </p>
-          ) : (
-            <p className="field-hint">2–20 символов. Виден другим игрокам в рейтинге.</p>
-          )}
-        </form>
-      </section>
-
-      <section className="settings-group">
-        <h2>Ссылка пользователя</h2>
-        <p className="settings-text">
-          Адрес с этим кодом и есть ваш аккаунт. Откройте его на другом устройстве —
-          попадёте в свой профиль со статистикой и рейтингом.
-        </p>
-        <div className="link-box">
-          <span className="link-value">{link}</span>
-          <button
-            type="button"
-            className="button button--small button--ghost"
-            onClick={() => void copyLink()}
-          >
-            {copied ? <Icon name="check" size={16} /> : null}
-            {copied ? 'Скопировано' : 'Копировать'}
-          </button>
-        </div>
-        <p className="field-hint">
-          Профиль создан {formatDate(profile.createdAt)}. Ссылка сохраняется на устройстве
-          вместе с приложением.
-        </p>
-      </section>
-
-      <section className="settings-group">
-        <h2>Моя статистика</h2>
-        <p className="settings-text">
-          Партии на этом устройстве по каждой игре. Общий зачёт — в разделе «Статистика».
-        </p>
-        <GameTabs
-          games={games}
-          active={current?.type ?? ''}
-          onChange={setActive}
-          label="Игра для личной статистики"
-        />
-        {current ? (
-          <PersonalStats
-            key={current.type}
-            puzzleType={current.type}
-            title={current.title}
-            difficulties={current.difficulties}
-          />
-        ) : null}
-      </section>
-
-      <section className="settings-group">
-        <h2>Хранение</h2>
-        <p className="settings-text">
-          Если не заходить {daysLeft > 0 ? `${daysLeft} дн.` : 'дольше 90 дней'}, аккаунт
-          удалится целиком: партии, статистика и место в рейтинге. Отсчёт идёт от последнего
-          визита, сейчас это {formatDate(profile.lastSeenAt)}.
-        </p>
-        {confirmFresh ? (
-          <div
-            ref={confirmRef}
-            className="replace-confirm"
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="Новый профиль"
-          >
-            <p>Текущий профиль и вся его статистика на этом устройстве будут удалены.</p>
-            <div className="replace-actions">
-              <button
-                type="button"
-                className="button button--small button--primary"
-                onClick={() => void startFresh()}
-              >
-                Начать с чистого профиля
-              </button>
+            <div className="link-box">
+              <span className="link-value">{link}</span>
               <button
                 type="button"
                 className="button button--small button--ghost"
-                onClick={() => setConfirmFresh(false)}
+                onClick={() => void copyLink()}
               >
-                Отмена
+                {copied ? <Icon name="check" size={16} /> : null}
+                {copied ? 'Скопировано' : 'Копировать'}
               </button>
             </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="button button--ghost button--wide"
-            onClick={() => setConfirmFresh(true)}
-          >
-            Новый профиль
-          </button>
-        )}
-      </section>
+            <p className="field-hint">
+              Профиль создан {formatDate(profile.createdAt)}. Ссылка сохраняется на устройстве
+              вместе с приложением.
+            </p>
+          </section>
+
+          <section className="settings-group">
+            <h2>Хранение</h2>
+            <p className="settings-text">
+              Если не заходить {daysLeft > 0 ? `${daysLeft} дн.` : 'дольше 90 дней'}, аккаунт
+              удалится целиком: партии, статистика и место в рейтинге. Отсчёт идёт от последнего
+              визита, сейчас это {formatDate(profile.lastSeenAt)}.
+            </p>
+            {confirmFresh ? (
+              <div
+                ref={confirmRef}
+                className="replace-confirm"
+                role="alertdialog"
+                aria-modal="true"
+                aria-label="Новый профиль"
+              >
+                <p>Текущий профиль и вся его статистика на этом устройстве будут удалены.</p>
+                <div className="replace-actions">
+                  <button
+                    type="button"
+                    className="button button--small button--primary"
+                    onClick={() => void startFresh()}
+                  >
+                    Начать с чистого профиля
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--small button--ghost"
+                    onClick={() => setConfirmFresh(false)}
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="button button--ghost button--wide"
+                onClick={() => setConfirmFresh(true)}
+              >
+                Новый профиль
+              </button>
+            )}
+          </section>
+        </>
+      ) : (
+        <section className="profile-stats">
+          <p className="settings-text">
+            Партии на этом устройстве по каждой игре. Общий зачёт — в разделе «Статистика».
+          </p>
+          <SectionTabs
+            tabs={games.map((game) => ({ id: game.type, title: game.title }))}
+            active={current?.type ?? ''}
+            onChange={setActive}
+            label="Игра для личной статистики"
+          />
+          {current ? (
+            <PersonalStats
+              key={current.type}
+              puzzleType={current.type}
+              title={current.title}
+              difficulties={current.difficulties}
+            />
+          ) : null}
+        </section>
+      )}
     </div>
   );
 }

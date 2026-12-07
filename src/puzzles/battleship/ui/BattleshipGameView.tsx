@@ -64,15 +64,14 @@ export function BattleshipGameView({
 
   return (
     <div className="bs-battle">
-      <div className="bs-top">
-        <BattleHeader
-          yourShots={parsed.playerShots}
-          incomingShots={parsed.enemyShots}
-        />
+      <BattleHeader
+        yourShots={parsed.playerShots}
+        incomingShots={parsed.enemyShots}
+      >
         <p className="bs-status" aria-live="polite" data-turn={yourTurn ? 'you' : 'enemy'}>
           {status}
         </p>
-      </div>
+      </BattleHeader>
 
       <BattleArena
         label="Поле противника"

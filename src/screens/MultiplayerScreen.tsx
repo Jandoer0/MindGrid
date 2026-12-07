@@ -304,11 +304,10 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
 
       {match && match.status !== 'placing' ? (
         <div className="bs-battle">
-          <div className="bs-top">
-            <BattleHeader
-              yourShots={match.yourShots}
-              incomingShots={match.incomingShots}
-            />
+          <BattleHeader
+            yourShots={match.yourShots}
+            incomingShots={match.incomingShots}
+          >
             <p
               className="bs-status"
               aria-live="polite"
@@ -334,7 +333,7 @@ export function MultiplayerScreen({ onExit }: MultiplayerScreenProps) {
                 Сдаться
               </button>
             ) : null}
-          </div>
+          </BattleHeader>
 
           <BattleArena
             label={`Поле соперника ${match.opponentNick}`}

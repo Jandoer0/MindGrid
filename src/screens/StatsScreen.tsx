@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { registry } from '../puzzles/registry';
-import { GameTabs } from '../components/GameTabs';
+import { SectionTabs } from '../components/SectionTabs';
 import { Leaderboard } from '../components/Leaderboard';
 
 export function StatsScreen() {
@@ -18,8 +18,8 @@ export function StatsScreen() {
         <p>Общий зачёт по играм</p>
       </header>
 
-      <GameTabs
-        games={games}
+      <SectionTabs
+        tabs={games.map((game) => ({ id: game.type, title: game.title }))}
         active={current?.type ?? ''}
         onChange={setActive}
         label="Игра для общего зачёта"
