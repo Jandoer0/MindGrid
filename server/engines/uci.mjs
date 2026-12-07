@@ -133,7 +133,7 @@ export class UciEngine {
   }
 
   /** Ход в позиции; ходы — в UCI, начиная со стартовой позиции. */
-  async bestMove({ moves, movetimeMs = 400, timeoutMs = 4000, skill = null }) {
+  async bestMove({ moves, movetimeMs = 400, timeoutMs = 4000, skill = null, nodes = null }) {
     if (!this.alive) throw new Error('Движок не готов');
     if (this.#pendingMove) throw new Error('Движок уже считает ход');
     if (skill !== null) this.#write(`setoption name Skill Level value ${skill}`);
@@ -155,7 +155,8 @@ export class UciEngine {
         },
       };
       try {
-        this.#write(`go movetime ${movetimeMs}`);
+        // lc0 (Maia) играет без поиска: один проход сети, поэтому считаем узлы.
+        this.#write(nodes ? `go nodes ${nodes}` : `go movetime ${movetimeMs}`);
       } catch (error) {
         clearTimeout(timer);
         this.#pendingMove = null;

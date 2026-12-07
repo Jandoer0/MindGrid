@@ -16,7 +16,7 @@
     "icons": "node scripts/generate-icons.mjs",
     "dev:api": "PORT=8787 DATA_DIR=.data node server/index.mjs",
     "server": "node server/index.mjs",
-    "test:server": "node --test server/*.test.mjs"
+    "test:server": "node --test server/*.test.mjs server/engines/*.test.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

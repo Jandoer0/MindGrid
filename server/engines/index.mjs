@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { createEnginePool } from './pool.mjs';
 import { levelFor } from './levels.mjs';
 import { createStockfishEngine } from './stockfish.mjs';
+import { createMaiaEngine } from './maia.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-export const ENGINE_NAMES = ['stockfish', 'fake', 'off'];
+export const ENGINE_NAMES = ['stockfish', 'maia', 'fake', 'off'];
 
 function numberFromEnv(env, name, fallback) {
   const raw = Number.parseInt(env[name] ?? '', 10);
@@ -23,6 +24,12 @@ export function readEngineConfig(env = process.env) {
       // чем один процесс с несколькими потоками (замеры в docs/chess-load.md).
       threads: numberFromEnv(env, 'STOCKFISH_THREADS', 1),
       hashMb: numberFromEnv(env, 'STOCKFISH_HASH_MB', 64),
+    },
+    maia: {
+      bin: env['MAIA_BIN'] ?? '/opt/maia/lc0',
+      weightsDir: env['MAIA_WEIGHTS_DIR'] ?? '/opt/maia/weights',
+      backend: env['MAIA_BACKEND'] ?? 'blas',
+      threads: numberFromEnv(env, 'MAIA_THREADS', 1),
     },
     pool: {
       size: numberFromEnv(env, 'CHESS_POOL_SIZE', 4),
@@ -41,6 +48,17 @@ export function createChessEngine(config = readEngineConfig()) {
       status: () => ({ engine: 'off', ready: false }),
       close: async () => undefined,
     };
+  }
+
+  if (config.name === 'maia') {
+    return createMaiaEngine({
+      ...config.maia,
+      // Уровень = отдельные веса = отдельный процесс; ход занимает ~60 мс,
+      // поэтому одного процесса на уровень достаточно даже под нагрузкой.
+      poolSize: 1,
+      queueLimit: config.pool.queueLimit,
+      timeoutMs: config.pool.timeoutMs,
+    });
   }
 
   // Фейковый движок — тот же UCI-клиент, но вместо Stockfish детерминированный

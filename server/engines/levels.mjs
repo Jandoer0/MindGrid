@@ -9,6 +9,15 @@ export const LEVEL_TABLE = {
     advanced: { skill: 13, movetimeMs: 800 },
     expert: { skill: 20, movetimeMs: 1500 },
   },
+  // Maia-1: уровни заданы весами сети, поиск не нужен — сеть предсказывает
+  // ход человека напрямую (одна позиция = один узел).
+  maia: {
+    easy: { elo: 1100, nodes: 1 },
+    medium: { elo: 1300, nodes: 1 },
+    hard: { elo: 1500, nodes: 1 },
+    advanced: { elo: 1700, nodes: 1 },
+    expert: { elo: 1900, nodes: 1 },
+  },
   fake: {
     easy: { skill: 0, movetimeMs: 20 },
     medium: { skill: 0, movetimeMs: 20 },

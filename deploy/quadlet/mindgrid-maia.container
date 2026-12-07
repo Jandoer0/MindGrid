@@ -1,0 +1,30 @@
+[Unit]
+Description=MindGrid с Maia-1 (lc0) для домашнего сервера
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=ghcr.io/jandoer0/mindgrid:maia
+ContainerName=mindgrid
+Network=services-net.network
+AutoUpdate=registry
+Volume=mindgrid-data:/data
+Environment=CHESS_ENGINE=maia
+Environment=MAIA_BIN=/opt/maia/lc0
+Environment=MAIA_WEIGHTS_DIR=/opt/maia/weights
+Environment=MAIA_BACKEND=blas
+Environment=MAIA_THREADS=1
+Environment=CHESS_POOL_SIZE=1
+Environment=CHESS_QUEUE_LIMIT=32
+Environment=CHESS_MOVE_TIMEOUT_MS=4000
+HealthCmd=node -e "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=10s
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

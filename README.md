@@ -175,7 +175,7 @@ IndexedDB `mindgrid`, версия схемы 2:
 
 | Переменная | Значение по умолчанию | Смысл |
 | --- | --- | --- |
-| `CHESS_ENGINE` | `stockfish` | `stockfish`, `fake` (тесты), `off` |
+| `CHESS_ENGINE` | `stockfish` | `stockfish`, `maia`, `fake` (тесты), `off` |
 | `STOCKFISH_BIN` | `/usr/games/stockfish` | путь к бинарнику |
 | `STOCKFISH_THREADS` / `STOCKFISH_HASH_MB` | `1` / `64` | ресурсы одного процесса |
 | `CHESS_POOL_SIZE` | `4` | сколько процессов движка держать |
@@ -183,8 +183,19 @@ IndexedDB `mindgrid`, версия схемы 2:
 | `CHESS_MOVE_TIMEOUT_MS` | `4000` | жёсткий тайм-аут хода |
 
 Уровни сложности заданы таблицей `server/engines/levels.mjs` отдельно для каждого движка:
-Stockfish получает `Skill Level` и время на ход. Добавление движка — новый адаптер
-в `server/engines/` и запись в реестре, код игры не меняется.
+Stockfish получает `Skill Level` и время на ход, Maia — веса сети по Эло (`go nodes 1`).
+Добавление движка — новый адаптер в `server/engines/` и запись в реестре, код игры не меняется.
+
+Два профиля одного Dockerfile:
+
+| Профиль | Тег | Движок | GPU |
+| --- | --- | --- | --- |
+| по умолчанию | `latest`, `<sha>` | Stockfish (пакет Debian) | не нужен |
+| домашний | `maia`, `maia-<sha>` | Maia-1 через `lc0` (OpenBLAS) | не нужен (проверен и CUDA, см. отчёт) |
+
+Maia играет как человек за счёт весов сети на каждый уровень, а не случайных ошибок;
+ход занимает 55–80 мс. GPU-сборка `lc0` проверена на RTX 3060, но выигрыша не даёт:
+`docs/chess-spike-maia.md`.
 
 `GET /api/engine/status` показывает движок, готовность и очередь; `POST /api/chess/move`
 просит ход компьютера в присланной позиции. Без сети игра с компьютером недоступна —
