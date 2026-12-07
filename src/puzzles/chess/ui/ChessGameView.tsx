@@ -10,7 +10,8 @@ import { positionAfter, sideToMove } from '../engine/position';
 import type { ChessMove, ChessState, PromotionPiece } from '../engine/types';
 import { chessMeta } from '../meta';
 import { AdvantageBar } from './AdvantageBar';
-import { ChessBoard, pieceGlyph } from './ChessBoard';
+import { ChessBoard } from './ChessBoard';
+import { ChessPiece } from './pieces';
 import { capturedOf, materialBalance } from './material';
 
 const OPPONENT_MOVE_DELAY_MS = 350;
@@ -210,13 +211,11 @@ function ChessBoardView({
         </p>
         <div className="chess-trophies chess-trophies--mine" aria-label="Мои трофеи">
           {myTrophies.map((piece, index) => (
-            <span
+            <ChessPiece
               key={`mine-${piece}-${index}`}
-              className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
-              aria-hidden="true"
-            >
-              {pieceGlyph(piece[1] ?? 'p')}
-            </span>
+              type={piece[1] ?? 'p'}
+              color={piece[0] === 'w' ? 'w' : 'b'}
+            />
           ))}
         </div>
       </div>
@@ -267,13 +266,11 @@ function ChessBoardView({
 
       <div className="chess-trophies chess-trophies--theirs" aria-label="Трофеи противника">
         {theirTrophies.map((piece, index) => (
-          <span
+          <ChessPiece
             key={`theirs-${piece}-${index}`}
-            className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
-            aria-hidden="true"
-          >
-            {pieceGlyph(piece[1] ?? 'p')}
-          </span>
+            type={piece[1] ?? 'p'}
+            color={piece[0] === 'w' ? 'w' : 'b'}
+          />
         ))}
       </div>
 

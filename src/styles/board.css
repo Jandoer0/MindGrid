@@ -757,25 +757,33 @@ button.bs-cell:not(:disabled):active {
   );
 }
 
+/* Векторные фигуры: размер от ширины доски, заливка через currentColor. */
 .chess-piece {
-  font-size: clamp(20px, 9.8vw, 44px);
-  font-size: 9.8cqw;
-  line-height: 1;
+  display: block;
+  width: 90%;
+  height: 90%;
+  margin: auto;
   pointer-events: none;
-  text-align: center;
+  overflow: visible;
 }
 
-/* Светлые фигуры — белая заливка с тёмным контуром, тёмные — сплошная заливка. */
 .chess-piece--w {
   color: var(--chess-piece-white);
-  -webkit-text-stroke: 0.16em var(--chess-piece-outline);
-  paint-order: stroke fill;
+  stroke: var(--chess-piece-outline);
 }
 
 .chess-piece--b {
   color: var(--chess-piece-black);
-  -webkit-text-stroke: 0.02em color-mix(in srgb, var(--chess-square-light) 45%, transparent);
-  paint-order: stroke fill;
+  stroke: var(--chess-piece-black);
+}
+
+.chess-square .chess-piece {
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--chess-square-edge) 45%, transparent));
+}
+
+.chess-flying .chess-piece {
+  width: 100%;
+  height: 100%;
 }
 
 .chess-coord {
@@ -853,8 +861,10 @@ button.bs-cell:not(:disabled):active {
 }
 
 .chess-trophies .chess-piece {
-  font-size: 16px;
-  line-height: 1;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  filter: none;
 }
 
 /* Шкала перевеса: белая часть — белые, тёмная — чёрные. */
@@ -970,5 +980,7 @@ button.bs-cell:not(:disabled):active {
 }
 
 .chess-preview .chess-piece {
-  font-size: clamp(10px, 3.2vw, 20px);
+  width: 82%;
+  height: 82%;
+  filter: none;
 }

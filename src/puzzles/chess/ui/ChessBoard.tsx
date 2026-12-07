@@ -1,26 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Chess, Square } from 'chess.js';
 import type { ChessColor } from '../engine/types';
+import { ChessPiece } from './pieces';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'] as const;
 
-/**
- * Фигуры как на референсе: одинаковые залитые силуэты, белые получают светлую
- * заливку с тёмным контуром, чёрные — тёмную заливку.
- */
-const GLYPHS: Record<string, string> = {
-  k: '♚',
-  q: '♛',
-  r: '♜',
-  b: '♝',
-  n: '♞',
-  p: '♟',
-};
-
-export function pieceGlyph(type: string): string {
-  return GLYPHS[type] ?? GLYPHS['p'] ?? '';
-}
 
 const PIECE_TITLES: Record<string, string> = {
   k: 'король',
@@ -65,7 +50,7 @@ export function ChessBoard({
   const [flight, setFlight] = useState<{
     readonly from: string;
     readonly to: string;
-    readonly glyph: string;
+    readonly type: string;
     readonly color: ChessColor;
   } | null>(null);
   const flyingRef = useRef<HTMLSpanElement | null>(null);
@@ -88,7 +73,7 @@ export function ChessBoard({
     setFlight({
       from: lastMove.from,
       to: lastMove.to,
-      glyph: pieceGlyph(piece.type),
+      type: piece.type,
       color: piece.color,
     });
     return undefined;
@@ -151,9 +136,7 @@ export function ChessBoard({
                 onClick={() => onSquare(square)}
               >
                 {piece && !hidden ? (
-                  <span className={`chess-piece chess-piece--${piece.color}`} aria-hidden="true">
-                    {pieceGlyph(piece.type)}
-                  </span>
+                  <ChessPiece type={piece.type} color={piece.color} />
                 ) : null}
                 {targetsSet.has(square) ? (
                   <span className="chess-target" aria-hidden="true" />
@@ -177,11 +160,11 @@ export function ChessBoard({
       {flight && flightTo ? (
         <span
           ref={flyingRef}
-          className={`chess-flying chess-piece chess-piece--${flight.color}`}
+          className="chess-flying"
           style={{ left: `${flightTo.left}%`, top: `${flightTo.top}%` }}
           aria-hidden="true"
         >
-          {flight.glyph}
+          <ChessPiece type={flight.type} color={flight.color} />
         </span>
       ) : null}
     </div>

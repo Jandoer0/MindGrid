@@ -22,7 +22,8 @@ import {
 import type { Square } from 'chess.js';
 import { positionAfter } from '../puzzles/chess/engine/position';
 import { AdvantageBar } from '../puzzles/chess/ui/AdvantageBar';
-import { ChessBoard, pieceGlyph } from '../puzzles/chess/ui/ChessBoard';
+import { ChessBoard } from '../puzzles/chess/ui/ChessBoard';
+import { ChessPiece } from '../puzzles/chess/ui/pieces';
 import { capturedOf, materialBalance } from '../puzzles/chess/ui/material';
 import { Icon } from '../components/Icons';
 
@@ -335,13 +336,11 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
             </p>
             <div className="chess-trophies chess-trophies--mine" aria-label="Мои трофеи">
               {capturedOf(board, match.yourColor === 'w' ? 'b' : 'w').map((piece, index) => (
-                <span
-                  key={`mine-${piece}-${index}`}
-                  className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
-                  aria-hidden="true"
-                >
-                  {pieceGlyph(piece[1] ?? 'p')}
-                </span>
+                <ChessPiece
+                key={`mine-${piece}-${index}`}
+                type={piece[1] ?? 'p'}
+                color={piece[0] === 'w' ? 'w' : 'b'}
+              />
               ))}
             </div>
           </div>
@@ -405,13 +404,11 @@ export function ChessOnlineScreen({ onExit }: ChessOnlineScreenProps) {
 
           <div className="chess-trophies chess-trophies--theirs" aria-label="Трофеи противника">
             {capturedOf(board, match.yourColor).map((piece, index) => (
-              <span
+              <ChessPiece
                 key={`theirs-${piece}-${index}`}
-                className={`chess-piece chess-piece--${piece[0] === 'w' ? 'w' : 'b'}`}
-                aria-hidden="true"
-              >
-                {pieceGlyph(piece[1] ?? 'p')}
-              </span>
+                type={piece[1] ?? 'p'}
+                color={piece[0] === 'w' ? 'w' : 'b'}
+              />
             ))}
           </div>
 
