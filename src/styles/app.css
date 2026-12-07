@@ -153,7 +153,8 @@
 }
 
 /* Логотип игры занимает почти всю карточку: превью всегда квадратное. */
-.game-tile-art .game-preview {
+.game-tile-art .game-preview,
+.game-tile-art .chess-preview {
   height: 100%;
   width: auto;
   margin: 0;
@@ -276,7 +277,8 @@
   padding: 2px 0 6px;
 }
 
-.lobby-art .game-preview {
+.lobby-art .game-preview,
+.lobby-art .chess-preview {
   width: min(64vw, 232px);
   margin: 0;
 }
